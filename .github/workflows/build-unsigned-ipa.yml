@@ -1,0 +1,56 @@
+name: Build Unsigned iOS IPA (PurePick)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Verify or Regenerate Xcode Project
+        run: |
+          if command -v xcodegen >/dev/null 2>&1; then
+            echo "XcodeGen found, regenerating PurePick.xcodeproj from project.yml..."
+            xcodegen generate
+          else
+            echo "Using pre-generated native PurePick.xcodeproj..."
+          fi
+          xcodebuild -version
+
+      - name: Compile Release iOS App (Unsigned for Sideloadly / SideStore / AltStore)
+        run: |
+          xcodebuild clean build \
+            -project PurePick.xcodeproj \
+            -scheme PurePick \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package Standard Unsigned IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/PurePick.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Build failed: PurePick.app not found at $APP_PATH"
+            exit 1
+          fi
+          rm -rf Payload PurePick-Unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/PurePick.app
+          zip -qry PurePick-Unsigned.ipa Payload
+          ls -lh PurePick-Unsigned.ipa
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PurePick-Unsigned-IPA
+          path: PurePick-Unsigned.ipa
+          retention-days: 30

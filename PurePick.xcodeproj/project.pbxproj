@@ -1,0 +1,286 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		43A7128B68B3FFEBB52B24E1 /* PurePickApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9911061F1E240F6BF1E5C076 /* PurePickApp.swift */; };
+		577CDB9E8295079B57727AF1 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ECBECA915B07B0C6C717854 /* RootTabView.swift */; };
+		6AEDE512E5EA9F372FA53DF3 /* AssetStub.swift in Sources */ = {isa = PBXBuildFile; fileRef = E507826ABFDB6C42B4BE9BCA /* AssetStub.swift */; };
+		32CA6F130C5ACA5963A741CF /* DecisionLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FD6B5CC249842C0ADD18EC /* DecisionLedger.swift */; };
+		8D188194E7E6F2FED2814228 /* FilterLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25BB4AE78460569F2778CD3F /* FilterLens.swift */; };
+		4C16CC62161990565D03F046 /* AssetXRayAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 923381C56A459D8D972DE6FA /* AssetXRayAnalyzer.swift */; };
+		31128B40860126190EDC924F /* DecisionLedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B3429EA4E511B7EAFA34C1 /* DecisionLedgerStore.swift */; };
+		790E7AFE9C34683C0446A407 /* HapticEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DD489A3DB037982AA99EE4 /* HapticEngine.swift */; };
+		299DED4E1DFFDCD3A4665D9A /* PhotoLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58E0A2755A889C2157BA1412 /* PhotoLibraryService.swift */; };
+		57A0AF7A249F4C16EE969FC5 /* ArenaDuelViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30245AE1AB6487738D1AE4C /* ArenaDuelViewModel.swift */; };
+		26B81731760965F97A91D6BE /* DeckSessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51BAF30DABB5B243508D1771 /* DeckSessionViewModel.swift */; };
+		9957413B00F812D2266F3FE2 /* ArenaDuelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37F2E962A71753830B81C508 /* ArenaDuelView.swift */; };
+		61F3B080A1BB0659E17B3C70 /* LiveAndVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237BC294AEBFC237FBC6F2E4 /* LiveAndVideoView.swift */; };
+		C45D592BE7C953A54FC77110 /* SyncZoomImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6B753BD0FA9C5E9F47B815F /* SyncZoomImageView.swift */; };
+		519D6F6FA59764EEC76E6CEA /* HomeDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99D91C23374235BC624FFAE /* HomeDashboardView.swift */; };
+		4600FD27E01BDFC4832551A8 /* IceboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBFF7011E2948985AF11EB2 /* IceboxView.swift */; };
+		CC634C53CCB0AC9F9E365140 /* SwipeDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9B793E4C86F695761556474 /* SwipeDeckView.swift */; };
+		2ACA81D460DF5D38F6CF542F /* TrashVaultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66460C05DC3AB298832D2FBC /* TrashVaultView.swift */; };
+		5C02E77AF7CA4FC0DF8ED2A8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E4B009D2CB53AE26D0AE8ED2 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		5F874C09F2244BD9007014E8 /* PurePick.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PurePick.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E4B009D2CB53AE26D0AE8ED2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = PurePick/Assets.xcassets; sourceTree = "<group>"; };
+		09FD81BBF627D0E8CC9808C1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = PurePick/Info.plist; sourceTree = "<group>"; };
+		9911061F1E240F6BF1E5C076 /* PurePickApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PurePickApp.swift; path = PurePick/App/PurePickApp.swift; sourceTree = "<group>"; };
+		0ECBECA915B07B0C6C717854 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RootTabView.swift; path = PurePick/App/RootTabView.swift; sourceTree = "<group>"; };
+		E507826ABFDB6C42B4BE9BCA /* AssetStub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AssetStub.swift; path = PurePick/Models/AssetStub.swift; sourceTree = "<group>"; };
+		F4FD6B5CC249842C0ADD18EC /* DecisionLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DecisionLedger.swift; path = PurePick/Models/DecisionLedger.swift; sourceTree = "<group>"; };
+		25BB4AE78460569F2778CD3F /* FilterLens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FilterLens.swift; path = PurePick/Models/FilterLens.swift; sourceTree = "<group>"; };
+		923381C56A459D8D972DE6FA /* AssetXRayAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AssetXRayAnalyzer.swift; path = PurePick/Services/AssetXRayAnalyzer.swift; sourceTree = "<group>"; };
+		F0B3429EA4E511B7EAFA34C1 /* DecisionLedgerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DecisionLedgerStore.swift; path = PurePick/Services/DecisionLedgerStore.swift; sourceTree = "<group>"; };
+		B7DD489A3DB037982AA99EE4 /* HapticEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HapticEngine.swift; path = PurePick/Services/HapticEngine.swift; sourceTree = "<group>"; };
+		58E0A2755A889C2157BA1412 /* PhotoLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhotoLibraryService.swift; path = PurePick/Services/PhotoLibraryService.swift; sourceTree = "<group>"; };
+		A30245AE1AB6487738D1AE4C /* ArenaDuelViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArenaDuelViewModel.swift; path = PurePick/ViewModels/ArenaDuelViewModel.swift; sourceTree = "<group>"; };
+		51BAF30DABB5B243508D1771 /* DeckSessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeckSessionViewModel.swift; path = PurePick/ViewModels/DeckSessionViewModel.swift; sourceTree = "<group>"; };
+		37F2E962A71753830B81C508 /* ArenaDuelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArenaDuelView.swift; path = PurePick/Views/ArenaDuelView.swift; sourceTree = "<group>"; };
+		237BC294AEBFC237FBC6F2E4 /* LiveAndVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveAndVideoView.swift; path = PurePick/Views/Components/LiveAndVideoView.swift; sourceTree = "<group>"; };
+		A6B753BD0FA9C5E9F47B815F /* SyncZoomImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SyncZoomImageView.swift; path = PurePick/Views/Components/SyncZoomImageView.swift; sourceTree = "<group>"; };
+		A99D91C23374235BC624FFAE /* HomeDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HomeDashboardView.swift; path = PurePick/Views/HomeDashboardView.swift; sourceTree = "<group>"; };
+		4CBFF7011E2948985AF11EB2 /* IceboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IceboxView.swift; path = PurePick/Views/IceboxView.swift; sourceTree = "<group>"; };
+		B9B793E4C86F695761556474 /* SwipeDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SwipeDeckView.swift; path = PurePick/Views/SwipeDeckView.swift; sourceTree = "<group>"; };
+		66460C05DC3AB298832D2FBC /* TrashVaultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TrashVaultView.swift; path = PurePick/Views/TrashVaultView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		71FE200D317990948E24D8EE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5C999E731352905727541C3C = {
+			isa = PBXGroup;
+			children = (
+				09FD81BBF627D0E8CC9808C1 /* Info.plist */,
+				E4B009D2CB53AE26D0AE8ED2 /* Assets.xcassets */,
+				9911061F1E240F6BF1E5C076 /* PurePickApp.swift */,
+				0ECBECA915B07B0C6C717854 /* RootTabView.swift */,
+				E507826ABFDB6C42B4BE9BCA /* AssetStub.swift */,
+				F4FD6B5CC249842C0ADD18EC /* DecisionLedger.swift */,
+				25BB4AE78460569F2778CD3F /* FilterLens.swift */,
+				923381C56A459D8D972DE6FA /* AssetXRayAnalyzer.swift */,
+				F0B3429EA4E511B7EAFA34C1 /* DecisionLedgerStore.swift */,
+				B7DD489A3DB037982AA99EE4 /* HapticEngine.swift */,
+				58E0A2755A889C2157BA1412 /* PhotoLibraryService.swift */,
+				A30245AE1AB6487738D1AE4C /* ArenaDuelViewModel.swift */,
+				51BAF30DABB5B243508D1771 /* DeckSessionViewModel.swift */,
+				37F2E962A71753830B81C508 /* ArenaDuelView.swift */,
+				237BC294AEBFC237FBC6F2E4 /* LiveAndVideoView.swift */,
+				A6B753BD0FA9C5E9F47B815F /* SyncZoomImageView.swift */,
+				A99D91C23374235BC624FFAE /* HomeDashboardView.swift */,
+				4CBFF7011E2948985AF11EB2 /* IceboxView.swift */,
+				B9B793E4C86F695761556474 /* SwipeDeckView.swift */,
+				66460C05DC3AB298832D2FBC /* TrashVaultView.swift */,
+				6D159F361021D92BC3E10E55 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6D159F361021D92BC3E10E55 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5F874C09F2244BD9007014E8 /* PurePick.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		10FB98E74C82565A42724BAB /* PurePick */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BCBA909DEA747C22C71114CD /* Build configuration list for PBXNativeTarget "PurePick" */;
+			buildPhases = (
+				A7BB88F141516E17F21602B2 /* Sources */,
+				71FE200D317990948E24D8EE /* Frameworks */,
+				AF5FE74DAAF3C2BCB23F9A40 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PurePick;
+			productName = PurePick;
+			productReference = 5F874C09F2244BD9007014E8 /* PurePick.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F0160EA8BA99CBB0D12D49AC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+			};
+			buildConfigurationList = 66C115E9D28FAC0EC0475D61 /* Build configuration list for PBXProject "PurePick" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				zh_CN,
+				Base,
+			);
+			mainGroup = 5C999E731352905727541C3C;
+			productRefGroup = 6D159F361021D92BC3E10E55 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				10FB98E74C82565A42724BAB /* PurePick */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AF5FE74DAAF3C2BCB23F9A40 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5C02E77AF7CA4FC0DF8ED2A8 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A7BB88F141516E17F21602B2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				43A7128B68B3FFEBB52B24E1 /* PurePickApp.swift in Sources */,
+				577CDB9E8295079B57727AF1 /* RootTabView.swift in Sources */,
+				6AEDE512E5EA9F372FA53DF3 /* AssetStub.swift in Sources */,
+				32CA6F130C5ACA5963A741CF /* DecisionLedger.swift in Sources */,
+				8D188194E7E6F2FED2814228 /* FilterLens.swift in Sources */,
+				4C16CC62161990565D03F046 /* AssetXRayAnalyzer.swift in Sources */,
+				31128B40860126190EDC924F /* DecisionLedgerStore.swift in Sources */,
+				790E7AFE9C34683C0446A407 /* HapticEngine.swift in Sources */,
+				299DED4E1DFFDCD3A4665D9A /* PhotoLibraryService.swift in Sources */,
+				57A0AF7A249F4C16EE969FC5 /* ArenaDuelViewModel.swift in Sources */,
+				26B81731760965F97A91D6BE /* DeckSessionViewModel.swift in Sources */,
+				9957413B00F812D2266F3FE2 /* ArenaDuelView.swift in Sources */,
+				61F3B080A1BB0659E17B3C70 /* LiveAndVideoView.swift in Sources */,
+				C45D592BE7C953A54FC77110 /* SyncZoomImageView.swift in Sources */,
+				519D6F6FA59764EEC76E6CEA /* HomeDashboardView.swift in Sources */,
+				4600FD27E01BDFC4832551A8 /* IceboxView.swift in Sources */,
+				CC634C53CCB0AC9F9E365140 /* SwipeDeckView.swift in Sources */,
+				2ACA81D460DF5D38F6CF542F /* TrashVaultView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		067617F0DB170C514E32F561 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F9A6343E99878571BED5098C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		2873A659FDF19DF40489ED8D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PurePick/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.purepick.photojudge;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		6FB96530518CFD57EDFF8597 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PurePick/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.purepick.photojudge;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		66C115E9D28FAC0EC0475D61 /* Build configuration list for PBXProject "PurePick" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				067617F0DB170C514E32F561 /* Debug */,
+				F9A6343E99878571BED5098C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BCBA909DEA747C22C71114CD /* Build configuration list for PBXNativeTarget "PurePick" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2873A659FDF19DF40489ED8D /* Debug */,
+				6FB96530518CFD57EDFF8597 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F0160EA8BA99CBB0D12D49AC /* Project object */;
+}

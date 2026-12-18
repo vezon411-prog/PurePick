@@ -1,0 +1,10 @@
+# Xcode & Build Artifacts
+build/
+DerivedData/
+Payload/
+*.ipa
+*.xcarchive
+*.xcuserdata
+xcuserdata/
+.DS_Store
+__pycache__/
