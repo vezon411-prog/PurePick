@@ -103,42 +103,33 @@ final class PhotoLibraryService: NSObject, ObservableObject {
 
         isRequestingAuthorization = true
         authorizationDiagnosticMessage = nil
+        NSLog("[PUREPICK_AUTH] Starting PHPhotoLibrary.requestAuthorization(.readWrite), preCheck=\(preCheck.rawValue)")
 
         let callbackStatus: PHAuthorizationStatus = await withCheckedContinuation { continuation in
             let lock = NSLock()
             var didResume = false
 
-            func safeResume(_ status: PHAuthorizationStatus) {
+            func safeResume(_ status: PHAuthorizationStatus, source: String) {
                 lock.lock()
                 let shouldResume = !didResume
                 didResume = true
                 lock.unlock()
                 if shouldResume {
+                    NSLog("[PUREPICK_AUTH] Resumed authorization with status=\(status.rawValue) via \(source)")
                     continuation.resume(returning: status)
                 }
             }
 
             PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
+                NSLog("[PUREPICK_AUTH] Native PHPhotoLibrary callback fired with status=\(status.rawValue)")
                 DispatchQueue.main.async {
-                    safeResume(status)
+                    safeResume(status, source: "native_callback")
                 }
             }
 
-            // 智能看门狗：若 2.5 秒后应用仍处于 .active（说明 iOS 未弹出系统授权框），主动收回等待并给出直达设置引导；
-            // 若应用处于 .inactive（说明系统授权框正在屏幕上等待用户选择），则耐心等待用户点击，不打断用户。
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                if UIApplication.shared.applicationState == .active {
-                    let current = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-                    if current != .notDetermined {
-                        safeResume(current)
-                    } else {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                            if UIApplication.shared.applicationState == .active {
-                                safeResume(PHPhotoLibrary.authorizationStatus(for: .readWrite))
-                            }
-                        }
-                    }
-                }
+            // 25 秒兜底保护：绝不在用户阅读系统弹窗期间提前抢断，仅防极端系统服务卡死
+            DispatchQueue.main.asyncAfter(deadline: .now() + 25.0) {
+                safeResume(PHPhotoLibrary.authorizationStatus(for: .readWrite), source: "watchdog_25s")
             }
         }
 

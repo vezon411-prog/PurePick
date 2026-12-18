@@ -1,7 +1,7 @@
 workflows:
   build-purepick-unsigned-ipa:
     name: Build PurePick Unsigned IPA
-    max_build_duration: 25
+    max_build_duration: 20
     instance_type: mac_mini_m2
     triggering:
       events:
@@ -11,43 +11,50 @@ workflows:
           include: true
           source: true
     environment:
+      vars:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_INSTALL_CLEANUP: "1"
       xcode: latest
     scripts:
       - name: Boot Real iOS Simulator & Run 3-Round Red-Blue-Purple E2E Tests
         script: |
           set -eo pipefail
           if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           fi
           xcodegen generate
 
-          # 1. Select & boot a real modern iPhone Simulator VM on Apple Silicon
-          SIM_UDID=$(python3 - <<'PY'
+          # 1. Select & boot a standard non-foldable iPhone Simulator VM on Apple Silicon
+          SIM_INFO=$(python3 - <<'PY'
           import json, subprocess, sys
           raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]).decode("utf-8")
           data = json.loads(raw).get("devices", {})
           ios_runtimes = sorted([k for k in data.keys() if "iOS" in k], reverse=True)
           chosen = None
-          preferred_names = ["iPhone 17 Pro", "iPhone 16 Pro", "iPhone 16", "iPhone 15 Pro", "iPhone 15"]
+          preferred_names = ["iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro", "iPhone 16", "iPhone 15 Pro"]
           for rt in ios_runtimes:
-              devs = [d for d in data.get(rt, []) if d.get("isAvailable") and "iPhone" in d.get("name", "")]
+              devs = [
+                  d for d in data.get(rt, [])
+                  if d.get("isAvailable") and "iPhone" in d.get("name", "") and "Duo" not in d.get("name", "")
+              ]
               for pref in preferred_names:
                   for d in devs:
                       if d.get("name") == pref:
-                          chosen = d["udid"]
+                          chosen = (d["udid"], d["name"], rt)
                           break
                   if chosen:
                       break
               if not chosen and devs:
-                  chosen = devs[0]["udid"]
+                  chosen = (devs[0]["udid"], devs[0]["name"], rt)
               if chosen:
                   break
           if not chosen:
               sys.exit(1)
-          print(chosen)
+          print(f"{chosen[0]}|{chosen[1]}|{chosen[2]}")
           PY
           )
-          echo "Selected Real iOS Simulator UDID: $SIM_UDID"
+          SIM_UDID=$(echo "$SIM_INFO" | cut -d'|' -f1)
+          echo "Selected Real iOS Simulator: $SIM_INFO"
           xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl bootstatus "$SIM_UDID" -b
 
@@ -61,7 +68,6 @@ workflows:
               for y in range(h):
                   row = bytearray([0])
                   for x in range(w):
-                      # Crisp checkerboard/edge detail so Sobel sharpness analyzer computes real scores
                       edge = 35 if ((x // 24 + y // 24) % 2 == 0) else 0
                       row.extend((min(255, r0 + edge), min(255, g0 + edge), min(255, b0 + edge)))
                   rows.append(bytes(row))
@@ -84,14 +90,14 @@ workflows:
           ]
           for idx, (w, h, r, g, b) in enumerate(palette):
               make_png(f"{out_dir}/seed_{idx+1:02d}.png", w, h, r, g, b)
-          print("Generated 8 real test photos in", out_dir)
           PY
 
           xcrun simctl addmedia "$SIM_UDID" /tmp/purepick_seed_media/*.png
           xcrun simctl privacy "$SIM_UDID" reset all com.purepick.photojudge || true
           sleep 2
 
-          # 3. Execute Rounds 1, 2 & 3 Real Runtime XCUITests (Fresh Permission Grant -> Multi-Tab Swipe/Arena/Icebox/Trash -> Process Restart & Reset)
+          # 3. Execute Rounds 1, 2 & 3 Real Runtime XCUITests (always capture tccd & PurePick logs even if any assertion trips!)
+          TEST_RC=0
           xcodebuild test \
             -project PurePick.xcodeproj \
             -scheme PurePick \
@@ -103,7 +109,17 @@ workflows:
             PROVISIONING_PROFILE_SPECIFIER="" \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES
+            AD_HOC_CODE_SIGNING_ALLOWED=YES || TEST_RC=$?
+
+          echo "=== REAL iOS RUNTIME LOGS (PurePick & tccd) ==="
+          xcrun simctl spawn "$SIM_UDID" log show --last 5m --style compact --predicate 'process == "PurePick" OR (process == "tccd" AND eventMessage CONTAINS "purepick")' | tail -n 120 || true
+
+          if [ "$TEST_RC" -ne 0 ]; then
+            mkdir -p sim_evidence
+            find "$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data" -name "pp_shot_*.png" -exec cp {} sim_evidence/ \; || true
+            zip -qry PurePick-RealSim-Evidence.zip sim_evidence || true
+            exit "$TEST_RC"
+          fi
 
           # 4. Execute Red-Team Denied-Permission Recovery Test (Revoke TCC -> Verify Settings.app Direct Launch)
           xcrun simctl privacy "$SIM_UDID" revoke photos com.purepick.photojudge
@@ -114,12 +130,12 @@ workflows:
             -derivedDataPath build_sim \
             -only-testing:PurePickUITests/PurePickRealRuntimeE2ETests/test04_DeniedPermissionJumpsToRealIOSSettings
 
-          # 5. Collect Real iOS Simulator Screenshots & TCC/App Runtime Logs as Verified Evidence
+          # 5. Collect Real iOS Simulator Screenshots & Runtime Logs
           rm -rf sim_evidence PurePick-RealSim-Evidence.zip
           mkdir -p sim_evidence
           find "$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data" -name "pp_shot_*.png" -exec cp {} sim_evidence/ \; || true
           xcrun simctl io "$SIM_UDID" screenshot sim_evidence/pp_shot_99_final_sim_state.png || true
-          xcrun simctl spawn "$SIM_UDID" log show --last 6m --style compact --predicate 'process == "PurePick" OR process == "tccd"' > sim_evidence/ios_tccd_and_purepick_runtime.log || true
+          xcrun simctl spawn "$SIM_UDID" log show --last 6m --style compact --predicate 'process == "PurePick" OR (process == "tccd" AND eventMessage CONTAINS "purepick")' > sim_evidence/ios_tccd_and_purepick_runtime.log || true
           ls -lh sim_evidence/
           zip -qry PurePick-RealSim-Evidence.zip sim_evidence
           xcrun simctl shutdown "$SIM_UDID" || true
