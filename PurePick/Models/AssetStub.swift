@@ -71,7 +71,7 @@ struct AssetStub: Identifiable, Hashable, Sendable {
         return String(format: "%d:%02d", minutes, seconds)
     }
 
-    private static let formatterLock = NSLock()
+    fileprivate static let formatterLock = NSLock()
     private static let displayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")

@@ -3,25 +3,34 @@ workflows:
     name: Build PurePick Unsigned IPA
     max_build_duration: 20
     instance_type: mac_mini_m2
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
     environment:
       xcode: latest
     scripts:
       - name: Compile Unsigned Release iOS App
         script: |
-          set -e
-          if command -v xcodegen >/dev/null 2>&1; then
-            xcodegen generate
-          fi
-          xcodebuild clean build \
+          set -eo pipefail
+          if ! xcodebuild clean build \
             -project PurePick.xcodeproj \
             -scheme PurePick \
             -configuration Release \
             -sdk iphoneos \
+            -destination "generic/platform=iOS" \
             -derivedDataPath build \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES
+            AD_HOC_CODE_SIGNING_ALLOWED=YES 2>&1 | tee xcodebuild.log; then
+            echo "========== XCODE COMPILER ERRORS =========="
+            grep -E "error:|fatal error:" xcodebuild.log || tail -n 50 xcodebuild.log
+            exit 65
+          fi
       - name: Package Standard PurePick-Unsigned.ipa
         script: |
           set -e

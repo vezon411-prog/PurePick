@@ -20,8 +20,6 @@ targets:
       - path: PurePick
         excludes:
           - Info.plist
-    info:
-      path: PurePick/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.purepick.photojudge
