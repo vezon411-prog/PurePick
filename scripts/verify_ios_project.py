@@ -88,7 +88,7 @@ def main() -> int:
         errors.append("Info.plist must NOT hard-force UIUserInterfaceStyle=Dark; App Store adaptive palette must follow system/user choice!")
     if plist_data.get("PHPhotoLibraryPreventAutomaticLimitedAccessAlert") is not True:
         errors.append("Info.plist PHPhotoLibraryPreventAutomaticLimitedAccessAlert must be True")
-    checks_passed.append("Info.plist v1.1.0 (Build 2) XML & PhotoKit / Face ID / Limited-Access privacy keys verified")
+    checks_passed.append("Info.plist v1.3.0 (Build 4) XML & PhotoKit / Face ID / Limited-Access privacy keys verified")
 
     # 2. AppIcon 1024x1024 RGB non-alpha PNG verification
     icon_path = os.path.join(ROOT, "PurePick", "Assets.xcassets", "AppIcon.appiconset", "AppIcon.png")
@@ -243,7 +243,7 @@ def main() -> int:
         rel = os.path.relpath(sf, ROOT).replace("\\", "/")
         if f"path = {rel};" not in pbx_raw:
             errors.append(f"project.pbxproj missing PBXFileReference for {rel}")
-    checks_passed.append("PurePick.xcodeproj/project.pbxproj v1.1.0 integrity & complete 22-file linkages verified")
+    checks_passed.append(f"PurePick.xcodeproj/project.pbxproj v1.3.0 integrity & complete {len(swift_files)}-file linkages verified")
 
     # 5. Codemagic & GitHub Actions unsigned IPA workflow verification
     cm_path = os.path.join(ROOT, "codemagic.yaml")
@@ -254,7 +254,7 @@ def main() -> int:
             errors.append(f"codemagic.yaml missing required token: {token}")
     checks_passed.append("Codemagic & CI unsigned IPA packaging pipelines verified")
 
-    print("=== PurePick v1.1.0 iOS Engineering & Purple-Team Verification Report ===")
+    print("=== PurePick v1.3.0 (Build 4) iOS Engineering & Purple-Team Verification Report ===")
     for msg in checks_passed:
         print(f"  [PASS] {msg}")
 

@@ -1,7 +1,7 @@
 workflows:
   build-purepick-unsigned-ipa:
     name: Build PurePick Unsigned IPA
-    max_build_duration: 20
+    max_build_duration: 30
     instance_type: mac_mini_m2
     triggering:
       events:
@@ -10,6 +10,48 @@ workflows:
         - pattern: main
           include: true
           source: true
+    environment:
+      xcode: latest
+    scripts:
+      - name: Compile and Package Unsigned Release iOS IPA (v1.3.0 Build 4)
+        script: |
+          set -eo pipefail
+          xcodebuild clean build \
+            -project PurePick.xcodeproj \
+            -scheme PurePick \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+          APP_PATH="build/Build/Products/Release-iphoneos/PurePick.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Error: PurePick.app not found at $APP_PATH"
+            exit 1
+          fi
+
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist"
+
+          rm -rf Payload PurePick-Unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/PurePick.app
+          zip -qry PurePick-Unsigned.ipa Payload
+          ls -lh PurePick-Unsigned.ipa
+    artifacts:
+      - PurePick-Unsigned.ipa
+
+  test-purepick-ios-simulator:
+    name: Real iOS Simulator 3-Round E2E Suite & Unsigned IPA
+    max_build_duration: 45
+    instance_type: mac_mini_m2
     environment:
       vars:
         HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -20,11 +62,12 @@ workflows:
         script: |
           set -eo pipefail
           if ! command -v xcodegen >/dev/null 2>&1; then
-            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+            curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xcodegen.zip
+            unzip -qo /tmp/xcodegen.zip -d /tmp/xcodegen_bin
+            export PATH="/tmp/xcodegen_bin/xcodegen/bin:$PATH"
           fi
           xcodegen generate
 
-          # 1. Select & boot a standard non-foldable iPhone Simulator VM on Apple Silicon
           SIM_INFO=$(python3 - <<'PY'
           import json, subprocess, sys
           raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]).decode("utf-8")
@@ -58,7 +101,6 @@ workflows:
           xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl bootstatus "$SIM_UDID" -b
 
-          # 2. Generate 8 real distinct RGB PNG photos & seed into Simulator's real Photo Library
           python3 - <<'PY'
           import os, zlib, struct
           out_dir = "/tmp/purepick_seed_media"
@@ -96,8 +138,6 @@ workflows:
           xcrun simctl privacy "$SIM_UDID" reset all com.purepick.photojudge || true
           sleep 2
 
-          # 3. Execute Rounds 1, 2 & 3 Real Runtime XCUITests (always capture tccd & PurePick logs even if any assertion trips!)
-          TEST_RC=0
           xcodebuild test \
             -project PurePick.xcodeproj \
             -scheme PurePick \
@@ -109,19 +149,8 @@ workflows:
             PROVISIONING_PROFILE_SPECIFIER="" \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES || TEST_RC=$?
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
 
-          echo "=== REAL iOS RUNTIME LOGS (PurePick & tccd) ==="
-          xcrun simctl spawn "$SIM_UDID" log show --last 5m --style compact --predicate 'process == "PurePick" OR (process == "tccd" AND eventMessage CONTAINS "purepick")' | tail -n 120 || true
-
-          if [ "$TEST_RC" -ne 0 ]; then
-            mkdir -p sim_evidence
-            find "$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data" -name "pp_shot_*.png" -exec cp {} sim_evidence/ \; || true
-            zip -qry PurePick-RealSim-Evidence.zip sim_evidence || true
-            exit "$TEST_RC"
-          fi
-
-          # 4. Execute Red-Team Denied-Permission Recovery Test (Revoke TCC -> Verify Settings.app Direct Launch)
           xcrun simctl privacy "$SIM_UDID" revoke photos com.purepick.photojudge
           xcodebuild test-without-building \
             -project PurePick.xcodeproj \
@@ -130,13 +159,10 @@ workflows:
             -derivedDataPath build_sim \
             -only-testing:PurePickUITests/PurePickRealRuntimeE2ETests/test04_DeniedPermissionJumpsToRealIOSSettings
 
-          # 5. Collect Real iOS Simulator Screenshots & Runtime Logs
           rm -rf sim_evidence PurePick-RealSim-Evidence.zip
           mkdir -p sim_evidence
           find "$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data" -name "pp_shot_*.png" -exec cp {} sim_evidence/ \; || true
           xcrun simctl io "$SIM_UDID" screenshot sim_evidence/pp_shot_99_final_sim_state.png || true
-          xcrun simctl spawn "$SIM_UDID" log show --last 6m --style compact --predicate 'process == "PurePick" OR (process == "tccd" AND eventMessage CONTAINS "purepick")' > sim_evidence/ios_tccd_and_purepick_runtime.log || true
-          ls -lh sim_evidence/
           zip -qry PurePick-RealSim-Evidence.zip sim_evidence
           xcrun simctl shutdown "$SIM_UDID" || true
 
@@ -159,11 +185,6 @@ workflows:
             AD_HOC_CODE_SIGNING_ALLOWED=YES
 
           APP_PATH="build/Build/Products/Release-iphoneos/PurePick.app"
-          if [ ! -d "$APP_PATH" ]; then
-            echo "Error: PurePick.app not found at $APP_PATH"
-            exit 1
-          fi
-
           rm -rf Payload PurePick-Unsigned.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/PurePick.app
