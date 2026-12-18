@@ -13,36 +13,73 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Compile Unsigned Release iOS App
+      - name: Compile and Package Unsigned Release iOS IPA
         script: |
-          set -eo pipefail
-          if ! xcodebuild clean build \
+          set -uo pipefail
+          if command -v xcodegen >/dev/null 2>&1; then
+            xcodegen generate
+          fi
+
+          xcodebuild clean build \
             -project PurePick.xcodeproj \
             -scheme PurePick \
             -configuration Release \
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
             -derivedDataPath build \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES 2>&1 | tee xcodebuild.log; then
+            AD_HOC_CODE_SIGNING_ALLOWED=YES 2>&1 | tee xcodebuild.log
+          BUILD_RC=${PIPESTATUS[0]}
+
+          git config user.name "Codemagic CI"
+          git config user.email "ci@codemagic.local"
+
+          if [ "$BUILD_RC" -ne 0 ]; then
             echo "========== XCODE COMPILER ERRORS =========="
-            grep -E "error:|fatal error:" xcodebuild.log || tail -n 50 xcodebuild.log
-            exit 65
+            {
+              echo "BUILD FAILED WITH EXIT CODE $BUILD_RC"
+              echo "=== ERROR LINES ==="
+              grep -n -C 3 -E "error:|fatal error:" xcodebuild.log || true
+              echo "=== LAST 120 LINES ==="
+              tail -n 120 xcodebuild.log
+            } > ci-build-report.txt
+            cat ci-build-report.txt
+            git checkout --orphan ci-output
+            git rm -rf --cached . >/dev/null 2>&1 || true
+            git add -f ci-build-report.txt
+            git commit -m "ci: upload failure diagnostic report" || true
+            git push -f origin ci-output || true
+            exit "$BUILD_RC"
           fi
-      - name: Package Standard PurePick-Unsigned.ipa
-        script: |
-          set -e
+
           APP_PATH="build/Build/Products/Release-iphoneos/PurePick.app"
           if [ ! -d "$APP_PATH" ]; then
-            echo "Error: PurePick.app not found at $APP_PATH"
+            echo "Error: PurePick.app not found at $APP_PATH" > ci-build-report.txt
+            git checkout --orphan ci-output
+            git rm -rf --cached . >/dev/null 2>&1 || true
+            git add -f ci-build-report.txt
+            git commit -m "ci: missing app bundle report" || true
+            git push -f origin ci-output || true
             exit 1
           fi
+
           rm -rf Payload PurePick-Unsigned.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/PurePick.app
           zip -qry PurePick-Unsigned.ipa Payload
           ls -lh PurePick-Unsigned.ipa
+
+          echo "BUILD SUCCEEDED" > ci-build-report.txt
+          git checkout --orphan ci-output
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          git add -f ci-build-report.txt PurePick-Unsigned.ipa
+          git commit -m "ci: publish PurePick-Unsigned.ipa" || true
+          git push -f origin ci-output || true
     artifacts:
       - PurePick-Unsigned.ipa
+      - ci-build-report.txt
