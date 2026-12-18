@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		8F1B4FB69A087835B80238D7 /* NordicGlassTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20883B52CD8F9244779C43B /* NordicGlassTheme.swift */; };
 		43A7128B68B3FFEBB52B24E1 /* PurePickApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9911061F1E240F6BF1E5C076 /* PurePickApp.swift */; };
 		577CDB9E8295079B57727AF1 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ECBECA915B07B0C6C717854 /* RootTabView.swift */; };
 		6AEDE512E5EA9F372FA53DF3 /* AssetStub.swift in Sources */ = {isa = PBXBuildFile; fileRef = E507826ABFDB6C42B4BE9BCA /* AssetStub.swift */; };
@@ -32,6 +33,7 @@
 		5F874C09F2244BD9007014E8 /* PurePick.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PurePick.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E4B009D2CB53AE26D0AE8ED2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = PurePick/Assets.xcassets; sourceTree = "<group>"; };
 		09FD81BBF627D0E8CC9808C1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = PurePick/Info.plist; sourceTree = "<group>"; };
+		C20883B52CD8F9244779C43B /* NordicGlassTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NordicGlassTheme.swift; path = PurePick/App/NordicGlassTheme.swift; sourceTree = "<group>"; };
 		9911061F1E240F6BF1E5C076 /* PurePickApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PurePickApp.swift; path = PurePick/App/PurePickApp.swift; sourceTree = "<group>"; };
 		0ECBECA915B07B0C6C717854 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RootTabView.swift; path = PurePick/App/RootTabView.swift; sourceTree = "<group>"; };
 		E507826ABFDB6C42B4BE9BCA /* AssetStub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AssetStub.swift; path = PurePick/Models/AssetStub.swift; sourceTree = "<group>"; };
@@ -68,6 +70,7 @@
 			children = (
 				09FD81BBF627D0E8CC9808C1 /* Info.plist */,
 				E4B009D2CB53AE26D0AE8ED2 /* Assets.xcassets */,
+				C20883B52CD8F9244779C43B /* NordicGlassTheme.swift */,
 				9911061F1E240F6BF1E5C076 /* PurePickApp.swift */,
 				0ECBECA915B07B0C6C717854 /* RootTabView.swift */,
 				E507826ABFDB6C42B4BE9BCA /* AssetStub.swift */,
@@ -163,6 +166,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8F1B4FB69A087835B80238D7 /* NordicGlassTheme.swift in Sources */,
 				43A7128B68B3FFEBB52B24E1 /* PurePickApp.swift in Sources */,
 				577CDB9E8295079B57727AF1 /* RootTabView.swift in Sources */,
 				6AEDE512E5EA9F372FA53DF3 /* AssetStub.swift in Sources */,

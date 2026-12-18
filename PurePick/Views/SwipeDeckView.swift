@@ -37,7 +37,7 @@ struct SwipeDeckContainerView: View {
     }
 }
 
-/// 四向手势自主精筛主舞台（右滑保留、左滑入暂存箱、下滑入24h冰盒、上滑切换系统收藏）
+/// 四向手势精筛主舞台（清冷雾面玻璃风：画面留白通透，悬浮玻璃控制坞一眼明了）
 struct SwipeDeckView: View {
     @ObservedObject var session: DeckSessionViewModel
     @ObservedObject var library: PhotoLibraryService
@@ -57,15 +57,13 @@ struct SwipeDeckView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.04, green: 0.05, blue: 0.08)
-                .ignoresSafeArea()
+            NordicCanvasBackground()
 
             VStack(spacing: 12) {
                 topStatusHeader
 
                 if let current = session.currentStub {
                     ZStack {
-                        // 下一张底层预备卡片
                         if let next = session.nextStub {
                             SingleAssetStageCard(
                                 stub: next,
@@ -74,12 +72,11 @@ struct SwipeDeckView: View {
                                 library: library,
                                 isForegroundCard: false
                             )
-                            .scaleEffect(0.95)
-                            .opacity(0.45)
+                            .scaleEffect(0.96)
+                            .opacity(0.38)
                             .allowsHitTesting(false)
                         }
 
-                        // 当前主裁决卡片
                         SingleAssetStageCard(
                             stub: current,
                             xray: session.currentXRay,
@@ -90,7 +87,7 @@ struct SwipeDeckView: View {
                         .id(current.id)
                         .scaleEffect(cardZoomScale)
                         .offset(dragOffset)
-                        .rotationEffect(.degrees(Double(dragOffset.width / 22.0)))
+                        .rotationEffect(.degrees(Double(dragOffset.width / 24.0)))
                         .overlay(alignment: .center) {
                             gestureIntentStamp
                         }
@@ -101,7 +98,7 @@ struct SwipeDeckView: View {
                                     cardZoomScale = min(max(1.0, val), 3.5)
                                 }
                                 .onEnded { _ in
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) {
                                         cardZoomScale = 1.0
                                     }
                                 }
@@ -114,7 +111,7 @@ struct SwipeDeckView: View {
                         momentArenaPromptPill(cluster: cluster)
                     }
 
-                    bottomThumbActionDock
+                    bottomFloatingGlassDock
                 } else {
                     emptyOrCompletedStateView
                 }
@@ -139,7 +136,7 @@ struct SwipeDeckView: View {
         }
     }
 
-    // MARK: - 顶栏：进度、微冲刺环、X-Ray 开关与一键撤销
+    // MARK: - 顶栏：简洁标题进度 + 雾面玻璃透视开关与撤回钮
 
     private var topStatusHeader: some View {
         HStack(spacing: 12) {
@@ -148,24 +145,24 @@ struct SwipeDeckView: View {
                     dismiss()
                 } label: {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(PPTheme.textPrimary)
                         .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.09), in: Circle())
+                        .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.20)
                 }
             }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(session.scope.navigationTitle)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundColor(.white)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(PPTheme.textPrimary)
                 HStack(spacing: 6) {
                     Text(session.progressText)
                         .font(.caption2.monospacedDigit())
-                        .foregroundColor(.white.opacity(0.7))
-                    Text("· 冲刺 \(session.sprintStepCount % session.sprintGoal)/\(session.sprintGoal)")
-                        .font(.caption2)
-                        .foregroundColor(Color(red: 0.18, green: 0.90, blue: 0.62))
+                        .foregroundColor(PPTheme.textSecondary)
+                    Text("· 本组 \(session.sprintStepCount % session.sprintGoal)/\(session.sprintGoal)")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundColor(PPTheme.frostBlue)
                 }
             }
 
@@ -175,19 +172,24 @@ struct SwipeDeckView: View {
                 session.isXRayEnabled.toggle()
                 HapticEngine.shared.thresholdTick()
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
                     Image(systemName: "viewfinder")
-                    Text("X-Ray")
+                        .font(.system(size: 12, weight: .medium))
+                    Text("信息")
+                        .font(.caption.weight(.medium))
                 }
-                .font(.caption.weight(.bold))
-                .foregroundColor(session.isXRayEnabled ? .black : .white.opacity(0.8))
-                .padding(.horizontal, 10)
+                .foregroundColor(session.isXRayEnabled ? Color(red: 0.05, green: 0.07, blue: 0.10) : PPTheme.textSecondary)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(
-                    session.isXRayEnabled
-                        ? Color(red: 1.0, green: 0.82, blue: 0.40)
-                        : Color.white.opacity(0.09),
-                    in: Capsule()
+                .background {
+                    if session.isXRayEnabled {
+                        Capsule().fill(PPTheme.iceSilver)
+                    } else {
+                        Capsule().fill(.ultraThinMaterial)
+                    }
+                }
+                .overlay(
+                    Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
                 )
             }
 
@@ -199,10 +201,10 @@ struct SwipeDeckView: View {
                 }
             } label: {
                 Image(systemName: "arrow.uturn.backward")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundColor((ledger.undoStack.isEmpty || transitioningAssetID != nil) ? .white.opacity(0.25) : .white)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor((ledger.undoStack.isEmpty || transitioningAssetID != nil) ? PPTheme.textMuted.opacity(0.45) : PPTheme.textPrimary)
                     .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.09), in: Circle())
+                    .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.18)
             }
             .disabled(ledger.undoStack.isEmpty || transitioningAssetID != nil)
         }
@@ -281,7 +283,7 @@ struct SwipeDeckView: View {
         }
     }
 
-    // MARK: - 手势方向视觉印章
+    // MARK: - 手势方向雾面玻璃印章
 
     @ViewBuilder
     private var gestureIntentStamp: some View {
@@ -289,143 +291,124 @@ struct SwipeDeckView: View {
         let dy = dragOffset.height
 
         if dx > 40 {
-            IntentBadgeView(
-                text: "保留此帧 KEEP",
-                icon: "checkmark.circle.fill",
-                color: Color(red: 0.18, green: 0.90, blue: 0.62)
-            )
-            .opacity(min(1.0, Double((dx - 30) / 75.0)))
+            IntentBadgeView(text: "保留", icon: "checkmark", color: PPTheme.keepMint)
+                .opacity(min(1.0, Double((dx - 30) / 75.0)))
         } else if dx < -40 {
-            IntentBadgeView(
-                text: "入暂存箱 TRASH",
-                icon: "trash.fill",
-                color: Color(red: 1.0, green: 0.36, blue: 0.44)
-            )
-            .opacity(min(1.0, Double((-dx - 30) / 75.0)))
+            IntentBadgeView(text: "移入暂存箱", icon: "archivebox", color: PPTheme.trashRose)
+                .opacity(min(1.0, Double((-dx - 30) / 75.0)))
         } else if dy > 45 {
-            IntentBadgeView(
-                text: "冰封 24H 冷却",
-                icon: "snowflake",
-                color: Color(red: 0.35, green: 0.78, blue: 0.98)
-            )
-            .opacity(min(1.0, Double((dy - 35) / 80.0)))
+            IntentBadgeView(text: "冰封 24h", icon: "snowflake", color: PPTheme.frostBlue)
+                .opacity(min(1.0, Double((dy - 35) / 80.0)))
         } else if dy < -45 {
-            IntentBadgeView(
-                text: "切换系统收藏",
-                icon: "heart.fill",
-                color: Color(red: 1.0, green: 0.82, blue: 0.40)
-            )
-            .opacity(min(1.0, Double((-dy - 35) / 80.0)))
+            IntentBadgeView(text: "切换收藏", icon: "heart.fill", color: PPTheme.iceSilver)
+                .opacity(min(1.0, Double((-dy - 35) / 80.0)))
         }
     }
 
-    // MARK: - 同刻连拍擂台唤醒胶囊
+    // MARK: - 同刻连拍比选雾面胶囊
 
     private func momentArenaPromptPill(cluster: MomentCluster) -> some View {
         Button {
             session.openMomentArena()
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "crown.fill")
-                    .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.40))
-                Text("检测到同刻连拍 \(cluster.count) 张 · 开启同步缩放擂台 PK")
-                    .font(.caption.weight(.bold))
-                    .foregroundColor(.white)
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.caption2)
-                    .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.40))
+                Image(systemName: "square.split.1x2")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(PPTheme.frostBlue)
+                Text("同刻连拍 \(cluster.count) 张  ·  双图同步放大对比")
+                    .font(.caption.weight(.medium))
+                    .foregroundColor(PPTheme.textPrimary)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(PPTheme.textSecondary)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 16)
             .padding(.vertical, 9)
-            .background(
-                Color(red: 0.16, green: 0.15, blue: 0.10),
-                in: Capsule()
-            )
-            .overlay(
-                Capsule()
-                    .stroke(Color(red: 1.0, green: 0.82, blue: 0.40).opacity(0.55), lineWidth: 1)
-            )
+            .frostedGlassCard(cornerRadius: 20, rimOpacity: 0.24)
         }
     }
 
-    // MARK: - 底部单手人体工学拇指操作坞
+    // MARK: - 底部一体化悬浮雾面玻璃操作坞（清晰克制、一眼明了）
 
-    private var bottomThumbActionDock: some View {
-        HStack(spacing: 16) {
-            ThumbActionButton(
-                title: "暂存待删",
-                subtitle: "左滑",
-                icon: "trash.fill",
-                tint: Color(red: 1.0, green: 0.36, blue: 0.44)
+    private var bottomFloatingGlassDock: some View {
+        HStack(spacing: 6) {
+            GlassDockButton(
+                title: "待删",
+                hint: "左滑",
+                icon: "trash",
+                tint: PPTheme.trashRose
             ) {
                 guard transitioningAssetID == nil else { return }
                 session.decideStageTrashCurrent()
             }
 
-            ThumbActionButton(
-                title: "冰盒24h",
-                subtitle: "下滑",
+            GlassDockButton(
+                title: "冰盒",
+                hint: "下滑",
                 icon: "snowflake",
-                tint: Color(red: 0.35, green: 0.78, blue: 0.98)
+                tint: PPTheme.frostBlue
             ) {
                 guard transitioningAssetID == nil else { return }
                 session.decideFreezeIceboxCurrent()
             }
 
-            ThumbActionButton(
-                title: session.currentStub?.isFavorite == true ? "已收藏" : "收藏",
-                subtitle: "上滑",
+            GlassDockButton(
+                title: session.currentStub?.isFavorite == true ? "已藏" : "收藏",
+                hint: "上滑",
                 icon: session.currentStub?.isFavorite == true ? "heart.fill" : "heart",
-                tint: Color(red: 1.0, green: 0.82, blue: 0.40)
+                tint: session.currentStub?.isFavorite == true ? PPTheme.trashRose : PPTheme.textSecondary
             ) {
                 guard transitioningAssetID == nil else { return }
                 Task { await session.toggleFavoriteOnCurrent() }
             }
 
-            ThumbActionButton(
-                title: "保留此帧",
-                subtitle: "右滑",
+            GlassDockButton(
+                title: "保留",
+                hint: "右滑",
                 icon: "checkmark",
-                tint: Color(red: 0.18, green: 0.90, blue: 0.62)
+                tint: PPTheme.keepMint,
+                isPrimary: true
             ) {
                 guard transitioningAssetID == nil else { return }
                 session.decideKeepCurrent()
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 2)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frostedGlassCard(cornerRadius: 26, rimOpacity: 0.24)
+        .padding(.horizontal, 16)
     }
 
-    // MARK: - 刷完/空列表反馈视图
+    // MARK: - 审阅完成视图
 
     private var emptyOrCompletedStateView: some View {
         VStack(spacing: 18) {
             Spacer()
-            Image(systemName: "sparkles")
-                .font(.system(size: 52))
-                .foregroundColor(Color(red: 0.18, green: 0.90, blue: 0.62))
+            Image(systemName: "checkmark.circle")
+                .font(.system(size: 46, weight: .light))
+                .foregroundColor(PPTheme.iceSilver)
 
-            Text("当前切片已全部审阅完毕")
-                .font(.title3.weight(.bold))
-                .foregroundColor(.white)
+            Text("当前列表已全部审阅完毕")
+                .font(.title3.weight(.semibold))
+                .foregroundColor(PPTheme.textPrimary)
 
-            Text("每一张去留都经过了你的亲手确认。若暂存保险箱中有待清理照片，可前往二次核验释放空间。")
+            Text("所有淘汰照片均安全存放在暂存箱中，你可前往核对并释放存储空间。")
                 .font(.footnote)
-                .foregroundColor(.white.opacity(0.68))
+                .foregroundColor(PPTheme.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 36)
+                .padding(.horizontal, 38)
 
             HStack(spacing: 12) {
                 if ledger.stagedTrash.count > 0 {
                     Button {
                         onJumpToTrash()
                     } label: {
-                        Text("去暂存箱核验 (\(ledger.stagedTrash.count) 张)")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundColor(.black)
-                            .padding(.horizontal, 18)
+                        Text("前往暂存箱 (\(ledger.stagedTrash.count))")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                            .padding(.horizontal, 20)
                             .padding(.vertical, 12)
-                            .background(Color(red: 0.18, green: 0.90, blue: 0.62), in: Capsule())
+                            .background(PPTheme.iceSilver, in: Capsule())
                     }
                 }
 
@@ -433,23 +416,23 @@ struct SwipeDeckView: View {
                     Button {
                         dismiss()
                     } label: {
-                        Text("返回精筛台")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 18)
+                        Text("返回总览")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundColor(PPTheme.textPrimary)
+                            .padding(.horizontal, 20)
                             .padding(.vertical, 12)
-                            .background(Color.white.opacity(0.12), in: Capsule())
+                            .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.20)
                     }
                 } else {
                     Button {
                         session.rebuildQueue()
                     } label: {
-                        Text("刷新待审队列")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 18)
+                        Text("刷新列表")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundColor(PPTheme.textPrimary)
+                            .padding(.horizontal, 20)
                             .padding(.vertical, 12)
-                            .background(Color.white.opacity(0.12), in: Capsule())
+                            .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.20)
                     }
                 }
             }
@@ -457,59 +440,62 @@ struct SwipeDeckView: View {
         }
     }
 
-    // MARK: - 30 帧微冲刺达成战报弹窗
+    // MARK: - 30 张阶段小结弹窗
 
     private var sprintMilestoneSheet: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "flag.checkered.2.crossed")
-                .font(.system(size: 42))
-                .foregroundColor(Color(red: 0.18, green: 0.90, blue: 0.62))
-                .padding(.top, 16)
+        ZStack {
+            NordicCanvasBackground()
 
-            Text("达成一组 30 帧微冲刺！")
-                .font(.title3.weight(.bold))
-                .foregroundColor(.white)
+            VStack(spacing: 20) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 36, weight: .light))
+                    .foregroundColor(PPTheme.iceSilver)
+                    .padding(.top, 22)
 
-            Text("本轮已亲手审阅 \(session.sprintStepCount) 张照片，当前暂存保险箱累计待释放 **\(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))**（共 \(ledger.stagedTrash.count) 张）。")
-                .font(.subheadline)
-                .foregroundColor(.white.opacity(0.75))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
+                Text("已完成一组 30 张审阅")
+                    .font(.title3.weight(.semibold))
+                    .foregroundColor(PPTheme.textPrimary)
 
-            VStack(spacing: 12) {
-                Button {
-                    session.showSprintMilestone = false
-                } label: {
-                    Text("手感正热 · 继续下一组 30 帧")
-                        .font(.headline)
-                        .foregroundColor(.black)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color(red: 0.18, green: 0.90, blue: 0.62), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
+                Text("本轮累计审阅 \(session.sprintStepCount) 张，暂存箱当前共 \(ledger.stagedTrash.count) 张待清理（预计可释放 **\(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))**）。")
+                    .font(.subheadline)
+                    .foregroundColor(PPTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 26)
 
-                if ledger.stagedTrash.count > 0 {
+                VStack(spacing: 12) {
                     Button {
                         session.showSprintMilestone = false
-                        onJumpToTrash()
                     } label: {
-                        Text("先去暂存保险箱核验清理")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.white)
+                        Text("继续下一组 30 张")
+                            .font(.headline)
+                            .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
-                            .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    }
+
+                    if ledger.stagedTrash.count > 0 {
+                        Button {
+                            session.showSprintMilestone = false
+                            onJumpToTrash()
+                        } label: {
+                            Text("去暂存箱核对并清理")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundColor(PPTheme.textPrimary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .frostedGlassCard(cornerRadius: 15, rimOpacity: 0.20)
+                        }
                     }
                 }
+                .padding(.horizontal, 24)
+                Spacer()
             }
-            .padding(.horizontal, 24)
-            Spacer()
         }
-        .background(Color(red: 0.08, green: 0.09, blue: 0.13).ignoresSafeArea())
     }
 }
 
-/// 单张照片/实况/视频展示与 X-Ray 透视卡片
+/// 单张照片/实况/视频展示卡片（极简玻璃画框 + 通透磨砂信息浮层）
 private struct SingleAssetStageCard: View {
     let stub: AssetStub
     let xray: AssetXRayReport?
@@ -527,7 +513,7 @@ private struct SingleAssetStageCard: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color(red: 0.08, green: 0.09, blue: 0.13))
+                .fill(Color(red: 0.055, green: 0.075, blue: 0.105))
 
             if stub.mediaKind == .video && isForegroundCard {
                 InlineVideoPreviewView(assetID: stub.id, library: library)
@@ -546,37 +532,38 @@ private struct SingleAssetStageCard: View {
                     .scaledToFit()
             } else {
                 ProgressView()
-                    .tint(.white.opacity(0.7))
+                    .tint(PPTheme.iceSilver.opacity(0.75))
             }
 
-            // 顶栏角标：媒体类型、实况播放键、收藏心形与 iCloud 进度
             VStack {
                 HStack(spacing: 8) {
                     if stub.mediaKind == .livePhoto && isForegroundCard {
                         Button {
                             triggerLivePhotoPlayback()
                         } label: {
-                            Label("实况 LIVE · 点按播放", systemImage: "livephoto.play")
-                                .font(.caption2.weight(.bold))
-                                .foregroundColor(.black)
-                                .padding(.horizontal, 10)
+                            Label("实况 · 点按播放", systemImage: "livephoto.play")
+                                .font(.caption2.weight(.medium))
+                                .foregroundColor(PPTheme.textPrimary)
+                                .padding(.horizontal, 11)
                                 .padding(.vertical, 6)
-                                .background(Color(red: 1.0, green: 0.82, blue: 0.40), in: Capsule())
+                                .background(.ultraThinMaterial, in: Capsule())
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.6))
                         }
                     } else {
                         Label(stub.mediaKind.badgeTitle, systemImage: stub.mediaKind.systemIcon)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundColor(.white)
+                            .font(.caption2.weight(.medium))
+                            .foregroundColor(PPTheme.textPrimary.opacity(0.9))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
                             .background(.ultraThinMaterial, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
                     }
 
                     if let dur = stub.durationBadge {
                         Text(dur)
-                            .font(.caption2.monospacedDigit().weight(.bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 8)
+                            .font(.caption2.monospacedDigit().weight(.medium))
+                            .foregroundColor(PPTheme.textPrimary)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 5)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
@@ -586,16 +573,17 @@ private struct SingleAssetStageCard: View {
                     if let cp = cloudProgress, cp < 0.99 {
                         Text("iCloud \(Int(cp * 100))%")
                             .font(.caption2.monospacedDigit())
-                            .foregroundColor(.cyan)
-                            .padding(.horizontal, 8)
+                            .foregroundColor(PPTheme.frostBlue)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 5)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
 
                     if stub.isFavorite {
                         Image(systemName: "heart.fill")
-                            .foregroundColor(Color(red: 1.0, green: 0.38, blue: 0.48))
-                            .padding(7)
+                            .font(.system(size: 13))
+                            .foregroundColor(PPTheme.trashRose)
+                            .padding(8)
                             .background(.ultraThinMaterial, in: Circle())
                     }
                 }
@@ -603,7 +591,6 @@ private struct SingleAssetStageCard: View {
 
                 Spacer()
 
-                // 底部端侧焦点与体积 X-Ray HUD
                 if showXRay && isForegroundCard {
                     xrayHudBar
                         .padding(12)
@@ -613,8 +600,16 @@ private struct SingleAssetStageCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.75
+                )
         )
+        .shadow(color: Color.black.opacity(0.32), radius: 18, x: 0, y: 10)
         .task(id: stub.id) {
             loadVisualContent(for: stub.id)
         }
@@ -627,46 +622,49 @@ private struct SingleAssetStageCard: View {
     }
 
     private var xrayHudBar: some View {
-        HStack(spacing: 10) {
+        HStack {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+                HStack(spacing: 7) {
                     if let xray {
                         Text(xray.formatBadge)
-                            .font(.caption2.weight(.heavy))
-                            .foregroundColor(.black)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(PPTheme.iceSilver)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Color.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 5))
+                            .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 5))
 
                         Text(xray.formattedSize)
-                            .font(.caption.weight(.bold))
-                            .foregroundColor(xray.isHeavyFile ? .orange : .white)
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundColor(xray.isHeavyFile ? PPTheme.frostBlue : PPTheme.textPrimary)
 
                         Text("·")
-                            .foregroundColor(.white.opacity(0.4))
+                            .foregroundColor(PPTheme.textMuted)
 
                         Text(xray.sharpnessHint)
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption2)
                             .foregroundColor(
-                                xray.sharpnessScore >= 72
-                                    ? Color(red: 0.18, green: 0.90, blue: 0.62)
-                                    : (xray.sharpnessScore >= 42 ? .white.opacity(0.85) : Color(red: 1.0, green: 0.82, blue: 0.40))
+                                xray.sharpnessScore >= 72 ? PPTheme.keepMint : PPTheme.textSecondary
                             )
                     } else {
-                        Text("\(stub.resolutionBadge) · 正在端侧透视…")
+                        Text("\(stub.resolutionBadge) · 正在读取详情…")
                             .font(.caption2)
-                            .foregroundColor(.white.opacity(0.75))
+                            .foregroundColor(PPTheme.textSecondary)
                     }
                 }
+
                 Text("\(stub.formattedCreationDate)  ·  \(stub.resolutionBadge)")
                     .font(.caption2.monospacedDigit())
-                    .foregroundColor(.white.opacity(0.62))
+                    .foregroundColor(PPTheme.textSecondary.opacity(0.78))
             }
             Spacer()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6)
+        )
     }
 
     private func loadVisualContent(for targetID: String) {
@@ -716,46 +714,57 @@ private struct IntentBadgeView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
             Text(text)
+                .font(.headline.weight(.semibold))
         }
-        .font(.headline.weight(.heavy))
         .foregroundColor(color)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 20)
+        .padding(.vertical, 11)
+        .background(.ultraThinMaterial, in: Capsule())
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(color, lineWidth: 2.5)
+            Capsule()
+                .strokeBorder(color.opacity(0.65), lineWidth: 1.2)
         )
     }
 }
 
-private struct ThumbActionButton: View {
+private struct GlassDockButton: View {
     let title: String
-    let subtitle: String
+    let hint: String
     let icon: String
     let tint: Color
+    var isPrimary: Bool = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 5) {
-                ZStack {
-                    Circle()
-                        .fill(tint.opacity(0.15))
-                        .frame(width: 50, height: 50)
-                    Image(systemName: icon)
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundColor(tint)
-                }
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: isPrimary ? .semibold : .medium))
+                    .foregroundColor(tint)
+                    .frame(height: 22)
+
                 Text(title)
-                    .font(.caption2.weight(.bold))
-                    .foregroundColor(.white.opacity(0.9))
-                Text(subtitle)
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundColor(.white.opacity(0.45))
+                    .font(.caption.weight(isPrimary ? .semibold : .medium))
+                    .foregroundColor(PPTheme.textPrimary)
+
+                Text(hint)
+                    .font(.system(size: 10))
+                    .foregroundColor(PPTheme.textMuted)
             }
             .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .background {
+                if isPrimary {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(tint.opacity(0.14))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(tint.opacity(0.32), lineWidth: 0.6)
+                        )
+                }
+            }
         }
     }
 }

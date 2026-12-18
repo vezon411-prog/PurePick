@@ -15,6 +15,18 @@ struct RootTabView: View {
 
     @State private var selectedTab: MainTab = .dashboard
 
+    init(library: PhotoLibraryService, ledger: DecisionLedgerStore) {
+        self.library = library
+        self.ledger = ledger
+
+        let tabAppearance = UITabBarAppearance()
+        tabAppearance.configureWithTransparentBackground()
+        tabAppearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+        tabAppearance.backgroundColor = UIColor(red: 0.05, green: 0.07, blue: 0.10, alpha: 0.72)
+        UITabBar.appearance().standardAppearance = tabAppearance
+        UITabBar.appearance().scrollEdgeAppearance = tabAppearance
+    }
+
     var body: some View {
         Group {
             if library.hasReadAccess {
@@ -29,7 +41,7 @@ struct RootTabView: View {
         TabView(selection: $selectedTab) {
             HomeDashboardView(library: library, ledger: ledger, selectedTab: $selectedTab)
                 .tabItem {
-                    Label("精筛台", systemImage: "square.grid.2x2.fill")
+                    Label("总览", systemImage: "square.grid.2x2")
                 }
                 .tag(MainTab.dashboard)
 
@@ -43,97 +55,90 @@ struct RootTabView: View {
                 )
             }
             .tabItem {
-                Label("逐帧刷", systemImage: "hand.draw.fill")
+                Label("逐帧审", systemImage: "square.on.square")
             }
             .tag(MainTab.quickSwipe)
 
             IceboxView(library: library, ledger: ledger)
                 .tabItem {
-                    Label("犹豫冰盒", systemImage: "snowflake")
+                    Label("冰盒", systemImage: "snowflake")
                 }
                 .badge(ledger.unlockedIceboxEntries().count)
                 .tag(MainTab.icebox)
 
             TrashVaultView(library: library, ledger: ledger)
                 .tabItem {
-                    Label("暂存箱", systemImage: "trash.circle.fill")
+                    Label("暂存箱", systemImage: "archivebox")
                 }
                 .badge(ledger.stagedTrash.count)
                 .tag(MainTab.trashVault)
         }
-        .tint(Color(red: 0.18, green: 0.90, blue: 0.62))
+        .tint(PPTheme.iceSilver)
     }
 }
 
-/// 首次启动隐私与理念授权门卫页
+/// 首次启动隐私与理念授权页（清冷雾面玻璃风）
 private struct PermissionOnboardingView: View {
     @ObservedObject var library: PhotoLibraryService
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.05, green: 0.06, blue: 0.09),
-                    Color(red: 0.09, green: 0.11, blue: 0.17)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            NordicCanvasBackground()
 
             VStack(spacing: 28) {
                 Spacer()
 
                 ZStack {
-                    Circle()
-                        .fill(Color(red: 0.18, green: 0.90, blue: 0.62).opacity(0.14))
-                        .frame(width: 108, height: 108)
-                    Image(systemName: "viewfinder.circle.fill")
-                        .font(.system(size: 56, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.18, green: 0.90, blue: 0.62))
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(PPTheme.frostBlue.opacity(0.08))
+                        .frame(width: 96, height: 96)
+                        .frostedGlassCard(cornerRadius: 28, rimOpacity: 0.28)
+
+                    Image(systemName: "camera.aperture")
+                        .font(.system(size: 40, weight: .light))
+                        .foregroundStyle(PPTheme.iceSilver)
                 }
 
                 VStack(spacing: 10) {
                     Text("留帧 PurePick")
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                    Text("拒绝笼统归类盲删 · 每一帧去留皆由你亲手裁决")
+                        .font(.system(size: 28, weight: .semibold))
+                        .tracking(1.2)
+                        .foregroundColor(PPTheme.textPrimary)
+
+                    Text("不盲目归类群删 · 每一张去留皆由你亲眼定夺")
                         .font(.subheadline)
-                        .foregroundColor(.white.opacity(0.72))
+                        .foregroundColor(PPTheme.textSecondary)
                         .multilineTextAlignment(.center)
                 }
 
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 18) {
                     FeaturePledgeRow(
-                        icon: "hand.tap.fill",
-                        color: Color(red: 0.18, green: 0.90, blue: 0.62),
-                        title: "100% 自主裁决权",
-                        detail: "绝不替你预勾选批量删除；提供同刻双图同步缩放擂台与焦点 X-Ray 辅助肉眼甄别。"
+                        icon: "hand.tap",
+                        title: "自主去留 · 双图联动验焦",
+                        detail: "连拍照片支持上下同屏同步放大对比，不替你预勾选删除任何一张照片。"
                     )
                     FeaturePledgeRow(
                         icon: "snowflake",
-                        color: Color(red: 0.35, green: 0.78, blue: 0.98),
-                        title: "24h 犹豫冰盒",
-                        detail: "纠结照片下滑冰封，不卡断心流，冷却 24 小时后再从容决定。"
+                        title: "24 小时犹豫冰盒",
+                        detail: "拿不定主意的照片下滑暂存冰盒，不卡顿心流，沉淀一天后再做决定。"
                     )
                     FeaturePledgeRow(
-                        icon: "lock.shield.fill",
-                        color: Color(red: 1.00, green: 0.82, blue: 0.40),
-                        title: "纯端侧离线 & 双重防误删",
-                        detail: "零服务器、零联网上传；淘汰照片先入暂存箱二次核验，移交系统后仍享 30 天最近删除兜底。"
+                        icon: "lock.shield",
+                        title: "纯本地离线 · 双重防误删",
+                        detail: "零联网上传；待删照片先入暂存箱核对，确认清理后仍可在系统最近删除保留 30 天。"
                     )
                 }
-                .padding(20)
-                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .padding(22)
+                .frostedGlassCard(cornerRadius: 24, rimOpacity: 0.22)
                 .padding(.horizontal, 22)
 
                 Spacer()
 
                 if library.authorizationStatus == .denied || library.authorizationStatus == .restricted {
                     VStack(spacing: 12) {
-                        Text("当前相册访问已被关闭，请在系统设置中开启“完全访问”以整理相册。")
+                        Text("相册访问未开启，请前往系统设置授予“完全访问”权限。")
                             .font(.footnote)
-                            .foregroundColor(.orange)
+                            .foregroundColor(PPTheme.trashRose)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 28)
 
@@ -142,12 +147,12 @@ private struct PermissionOnboardingView: View {
                                 UIApplication.shared.open(url)
                             }
                         } label: {
-                            Text("前往系统设置开启权限")
+                            Text("前往系统设置开启")
                                 .font(.headline)
-                                .foregroundColor(.black)
+                                .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 16)
-                                .background(Color(red: 0.18, green: 0.90, blue: 0.62), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                         .padding(.horizontal, 24)
                     }
@@ -157,17 +162,17 @@ private struct PermissionOnboardingView: View {
                             await library.requestAuthorization()
                         }
                     } label: {
-                        Text("授权访问本地相册")
+                        Text("开启本地相册整理")
                             .font(.headline)
-                            .foregroundColor(.black)
+                            .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 16)
-                            .background(Color(red: 0.18, green: 0.90, blue: 0.62), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .padding(.horizontal, 24)
                 }
 
-                Spacer().frame(height: 16)
+                Spacer().frame(height: 18)
             }
         }
     }
@@ -175,25 +180,24 @@ private struct PermissionOnboardingView: View {
 
 private struct FeaturePledgeRow: View {
     let icon: String
-    let color: Color
     let title: String
     let detail: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundColor(color)
-                .frame(width: 30, alignment: .center)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundColor(PPTheme.frostBlue)
+                .frame(width: 26, alignment: .center)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(PPTheme.textPrimary)
                 Text(detail)
                     .font(.caption)
-                    .foregroundColor(.white.opacity(0.68))
+                    .foregroundColor(PPTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

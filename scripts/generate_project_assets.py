@@ -7,7 +7,7 @@ ROOT = r"C:\Users\wilme\.gemini\antigravity\scratch\PurePick"
 
 
 def write_png_1024(out_path: str) -> None:
-    """Generate a sleek 1024x1024 dark-luxury emerald viewfinder AppIcon PNG (RGB, no alpha — required by Apple AppIcon)."""
+    """Generate a 1024x1024 Nordic Cool Frosted Glass AppIcon PNG (RGB, no alpha — required by Apple AppIcon)."""
     w, h = 1024, 1024
     cx, cy = w / 2.0, h / 2.0
     rows = []
@@ -19,32 +19,41 @@ def write_png_1024(out_path: str) -> None:
             nx = (x - cx) / 512.0
             dist = (nx * nx + ny * ny) ** 0.5
 
-            # Deep obsidian-slate radial gradient background
-            bg_t = min(1.0, dist / 1.35)
-            r = int(14 * (1 - bg_t) + 8 * bg_t)
-            g = int(20 * (1 - bg_t) + 10 * bg_t)
-            b = int(30 * (1 - bg_t) + 16 * bg_t)
+            # Deep Nordic Arctic-Slate gradient background with subtle top-left cool mist
+            top_glow = max(0.0, 1.0 - (((nx + 0.35) ** 2 + (ny + 0.45) ** 2) ** 0.5) / 1.45)
+            bg_t = min(1.0, dist / 1.4)
+            r = int(12 * (1 - bg_t) + 7 * bg_t + 18 * top_glow)
+            g = int(18 * (1 - bg_t) + 10 * bg_t + 28 * top_glow)
+            b = int(28 * (1 - bg_t) + 16 * bg_t + 44 * top_glow)
 
-            # Subtle emerald glow halo
-            if 0.34 <= dist <= 0.62:
-                glow = max(0.0, 1.0 - abs(dist - 0.48) / 0.14)
-                r = min(255, int(r + 18 * glow))
-                g = min(255, int(g + 95 * glow))
-                b = min(255, int(b + 66 * glow))
+            # Frosted glass rounded square slab in center (|nx| <= 0.62, |ny| <= 0.62 with corner radius)
+            ax, ay = abs(nx), abs(ny)
+            rx = max(0.0, ax - 0.44)
+            ry = max(0.0, ay - 0.44)
+            in_slab = (ax <= 0.60 and ay <= 0.60) and ((rx * rx + ry * ry) <= 0.16 * 0.16)
+            on_slab_rim = in_slab and ((ax >= 0.585 or ay >= 0.585) or (0.145 * 0.145 <= (rx * rx + ry * ry) <= 0.16 * 0.16))
 
-            # Crisp Precision Lens Ring
-            if 0.445 <= dist <= 0.495:
-                r, g, b = 46, 229, 157
+            if in_slab:
+                # Translucent frosted glass fill with diagonal frost sheen
+                sheen = max(0.0, 0.55 - (nx + ny) * 0.38)
+                r = min(255, int(r * 0.55 + 36 + 48 * sheen))
+                g = min(255, int(g * 0.55 + 48 + 60 * sheen))
+                b = min(255, int(b * 0.55 + 66 + 76 * sheen))
 
-            # Viewfinder corner brackets
-            ax, ay = abs(x - cx), abs(y - cy)
-            in_corner_band = (260 <= ax <= 330 and 300 <= ay <= 330) or (300 <= ax <= 330 and 260 <= ay <= 330)
-            if in_corner_band:
-                r, g, b = 255, 209, 102  # Warm gold corner framing brackets
+            if on_slab_rim:
+                # Top-left specular frost rim highlight
+                rim_light = max(0.25, 0.85 - (nx + ny) * 0.35)
+                r = min(255, int(195 * rim_light + r * (1 - rim_light)))
+                g = min(255, int(218 * rim_light + g * (1 - rim_light)))
+                b = min(255, int(242 * rim_light + b * (1 - rim_light)))
 
-            # Center Diamond / Sparkle aperture core
-            if (abs(nx) * 1.15 + abs(ny) * 1.15) <= 0.21:
-                r, g, b = 46, 229, 157
+            # Crisp optical ice-silver aperture ring
+            if 0.285 <= dist <= 0.312:
+                r, g, b = 216, 232, 248
+
+            # Center minimal four-point star / precision focus mark
+            if (ax * 1.35 + ay * 1.35) <= 0.135:
+                r, g, b = 236, 244, 252
 
             row.extend((r, g, b))
         rows.append(bytes(row))

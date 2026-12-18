@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 24h 犹豫冰盒：容纳当时拿不定主意的照片，情绪冷却后一键复审
+/// 24h 犹豫冰盒（清冷雾面玻璃风：沉淀纠结照片，到期从容复审）
 struct IceboxView: View {
     @ObservedObject var library: PhotoLibraryService
     @ObservedObject var ledger: DecisionLedgerStore
@@ -16,7 +16,7 @@ struct IceboxView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(red: 0.04, green: 0.05, blue: 0.08).ignoresSafeArea()
+                NordicCanvasBackground()
 
                 if ledger.icebox.isEmpty {
                     emptyIceboxView
@@ -25,8 +25,8 @@ struct IceboxView: View {
                     let unlocked = ledger.unlockedIceboxEntries(at: now)
                     let allEntries = ledger.iceboxSorted
 
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 18) {
                             iceboxHeaderCard(unlockedCount: unlocked.count, totalCount: allEntries.count)
 
                             LazyVGrid(columns: gridColumns, spacing: 10) {
@@ -36,7 +36,6 @@ struct IceboxView: View {
                                         now: now,
                                         library: library,
                                         onReviewSingle: {
-                                            // 不预先移除冰盒记录：待用户在复审卡片上真正滑选后再变更状态，中途退出不丢记录
                                             reviewScope = .iceboxReview([entry.assetID])
                                         }
                                     )
@@ -47,7 +46,7 @@ struct IceboxView: View {
                     }
                 }
             }
-            .navigationTitle("24h 犹豫冰盒")
+            .navigationTitle("犹豫冰盒")
             .fullScreenCover(item: $reviewScope) { scope in
                 NavigationStack {
                     SwipeDeckContainerView(
@@ -63,19 +62,19 @@ struct IceboxView: View {
     }
 
     private func iceboxHeaderCard(unlockedCount: Int, totalCount: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 8) {
                 Image(systemName: "snowflake")
-                    .font(.title3)
-                    .foregroundColor(Color(red: 0.35, green: 0.78, blue: 0.98))
-                Text("已冷却可复审 \(unlockedCount) 张 / 冰封总计 \(totalCount) 张")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(PPTheme.frostBlue)
+                Text("已到时可复审 \(unlockedCount) 张  ·  共暂存 \(totalCount) 张")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(PPTheme.textPrimary)
             }
 
-            Text("刷相册遇到犹豫不决的照片下滑即可冰封于此。冷却 24 小时跳出当时情境后，去留往往一眼即明。")
+            Text("拿不定主意的照片下滑暂存于此，沉淀 24 小时跳出当下纠结后，去留一目了然。")
                 .font(.caption)
-                .foregroundColor(.white.opacity(0.68))
+                .foregroundColor(PPTheme.textSecondary)
 
             HStack(spacing: 10) {
                 if unlockedCount > 0 {
@@ -83,12 +82,12 @@ struct IceboxView: View {
                         let ids = ledger.unlockedIceboxEntries().map(\.assetID)
                         reviewScope = .iceboxReview(ids)
                     } label: {
-                        Text("复审已冷却照片 (\(unlockedCount))")
-                            .font(.caption.weight(.bold))
-                            .foregroundColor(.black)
-                            .padding(.horizontal, 14)
+                        Text("审阅已到时照片 (\(unlockedCount))")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                            .padding(.horizontal, 15)
                             .padding(.vertical, 9)
-                            .background(Color(red: 0.35, green: 0.78, blue: 0.98), in: Capsule())
+                            .background(PPTheme.iceSilver, in: Capsule())
                     }
                 }
 
@@ -96,33 +95,34 @@ struct IceboxView: View {
                     let allIDs = ledger.iceboxSorted.map(\.assetID)
                     reviewScope = .iceboxReview(allIDs)
                 } label: {
-                    Text("全部提前解冻复审")
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(.white.opacity(0.85))
-                        .padding(.horizontal, 14)
+                    Text("全部立即复审")
+                        .font(.caption.weight(.medium))
+                        .foregroundColor(PPTheme.textPrimary)
+                        .padding(.horizontal, 15)
                         .padding(.vertical, 9)
-                        .background(Color.white.opacity(0.1), in: Capsule())
+                        .background(Color.white.opacity(0.08), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6))
                 }
             }
         }
-        .padding(16)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(red: 0.08, green: 0.11, blue: 0.17), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.22)
     }
 
     private var emptyIceboxView: some View {
         VStack(spacing: 14) {
-            Image(systemName: "snowflake.circle")
-                .font(.system(size: 50))
-                .foregroundColor(Color(red: 0.35, green: 0.78, blue: 0.98).opacity(0.45))
-            Text("犹豫冰盒暂无照片")
+            Image(systemName: "snowflake")
+                .font(.system(size: 42, weight: .light))
+                .foregroundColor(PPTheme.frostBlue.opacity(0.65))
+            Text("冰盒暂无照片")
                 .font(.headline)
-                .foregroundColor(.white)
-            Text("在“逐帧刷”主界面遇到纠结照片时向下滑动，即可将其冰封 24 小时，保持清理心流不中断。")
+                .foregroundColor(PPTheme.textPrimary)
+            Text("审阅照片遇到纠结瞬间时向下滑动，即可暂存冰盒沉淀 24 小时。")
                 .font(.caption)
-                .foregroundColor(.white.opacity(0.62))
+                .foregroundColor(PPTheme.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 42)
         }
     }
 }
@@ -140,16 +140,18 @@ private struct IceboxGridCell: View {
                 AsyncThumbnailSquare(assetID: entry.assetID, library: library, size: geo.size.width)
 
                 Text(entry.remainingText(at: now))
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(unlocked ? .black : .white)
+                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .foregroundColor(unlocked ? Color(red: 0.05, green: 0.07, blue: 0.10) : PPTheme.textPrimary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 5)
-                    .background(
-                        unlocked
-                            ? Color(red: 0.35, green: 0.78, blue: 0.98)
-                            : Color.black.opacity(0.72)
-                    )
+                    .background {
+                        if unlocked {
+                            PPTheme.iceSilver
+                        } else {
+                            Rectangle().fill(.ultraThinMaterial)
+                        }
+                    }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .onTapGesture {

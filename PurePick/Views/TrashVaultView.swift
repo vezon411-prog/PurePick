@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 暂存保险箱：所有淘汰照片在此二次过目核验，支持单张放大检视与一键救回，确认后仅弹一次系统删除框
+/// 暂存箱（清冷雾面玻璃风：网格清爽直观，随时一键救回，单次确认移入系统最近删除）
 struct TrashVaultView: View {
     @ObservedObject var library: PhotoLibraryService
     @ObservedObject var ledger: DecisionLedgerStore
@@ -10,24 +10,24 @@ struct TrashVaultView: View {
     @State private var alertMessage: String?
 
     private let gridColumns = [
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8)
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
     ]
 
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottom) {
-                Color(red: 0.04, green: 0.05, blue: 0.08).ignoresSafeArea()
+                NordicCanvasBackground()
 
                 if ledger.stagedTrash.isEmpty {
                     emptyVaultView
                 } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 16) {
                             safetyBanner
 
-                            LazyVGrid(columns: gridColumns, spacing: 8) {
+                            LazyVGrid(columns: gridColumns, spacing: 10) {
                                 ForEach(ledger.stagedTrashSorted) { entry in
                                     StagedTrashGridCell(
                                         entry: entry,
@@ -41,19 +41,19 @@ struct TrashVaultView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, 16)
                         .padding(.top, 10)
-                        .padding(.bottom, 110)
+                        .padding(.bottom, 115)
                     }
 
                     bottomCommitBar
                 }
             }
-            .navigationTitle("暂存保险箱")
+            .navigationTitle("暂存箱")
             .toolbar {
                 if !ledger.stagedTrash.isEmpty {
                     ToolbarItem(placement: .navigationBarTrailing) {
-                        Button("全部救回") {
+                        Button("全部恢复") {
                             let allIDs = Array(ledger.stagedTrash.keys)
                             for id in allIDs {
                                 ledger.rescueFromTrash(id, markAsKept: false)
@@ -61,7 +61,7 @@ struct TrashVaultView: View {
                             HapticEngine.shared.undoTriggered()
                         }
                         .font(.subheadline)
-                        .foregroundColor(Color(red: 0.18, green: 0.90, blue: 0.62))
+                        .foregroundColor(PPTheme.iceSilver)
                     }
                 }
             }
@@ -75,7 +75,7 @@ struct TrashVaultView: View {
                     }
                 )
             }
-            .alert("系统清理反馈", isPresented: Binding(
+            .alert("清理完成", isPresented: Binding(
                 get: { alertMessage != nil },
                 set: { if !$0 { alertMessage = nil } }
             )) {
@@ -88,57 +88,61 @@ struct TrashVaultView: View {
 
     private var safetyBanner: some View {
         HStack(spacing: 10) {
-            Image(systemName: "checkmark.shield.fill")
-                .foregroundColor(Color(red: 0.18, green: 0.90, blue: 0.62))
-            Text("点按缩略图可看大图，点“救回”即刻恢复为保留。提交后照片将移入 iPhone 系统“最近删除”保留 30 天。")
+            Image(systemName: "shield.lefthalf.filled")
+                .foregroundColor(PPTheme.frostBlue)
+            Text("点按照片可放大复核，点“恢复”即刻留存。确认清理后将移入 iPhone 系统“最近删除”（仍保留 30 天）。")
                 .font(.caption2)
-                .foregroundColor(.white.opacity(0.75))
+                .foregroundColor(PPTheme.textSecondary)
         }
-        .padding(12)
+        .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frostedGlassCard(cornerRadius: 16, rimOpacity: 0.18)
     }
 
     private var bottomCommitBar: some View {
-        VStack(spacing: 0) {
-            Divider().background(Color.white.opacity(0.1))
-            Button {
-                Task { await executeSystemBatchTrash() }
-            } label: {
-                HStack {
-                    if isCommittingDelete {
-                        ProgressView().tint(.white)
-                    } else {
-                        Image(systemName: "trash.fill")
-                    }
-                    Text("确认移入系统最近删除（\(ledger.stagedTrash.count) 张 · \(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))）")
-                        .font(.subheadline.weight(.bold))
+        Button {
+            Task { await executeSystemBatchTrash() }
+        } label: {
+            HStack(spacing: 8) {
+                if isCommittingDelete {
+                    ProgressView().tint(.white)
+                } else {
+                    Image(systemName: "trash")
+                        .font(.system(size: 14, weight: .semibold))
                 }
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-                .background(Color(red: 0.92, green: 0.26, blue: 0.36), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                Text("确认移入最近删除（\(ledger.stagedTrash.count) 张 · \(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))）")
+                    .font(.subheadline.weight(.semibold))
             }
-            .disabled(isCommittingDelete)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 15)
+            .background(PPTheme.trashRose.opacity(0.88), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.6)
+            )
+            .shadow(color: Color.black.opacity(0.35), radius: 14, y: 6)
         }
-        .background(.ultraThinMaterial)
+        .disabled(isCommittingDelete)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 14)
     }
 
     private var emptyVaultView: some View {
         VStack(spacing: 14) {
-            Image(systemName: "shield.lefthalf.filled.badge.checkmark")
-                .font(.system(size: 48))
-                .foregroundColor(.white.opacity(0.3))
-            Text("暂存保险箱为空")
+            Spacer()
+            Image(systemName: "archivebox")
+                .font(.system(size: 44, weight: .light))
+                .foregroundColor(PPTheme.textMuted)
+            Text("暂存箱为空")
                 .font(.headline)
-                .foregroundColor(.white)
-            Text("你在逐帧刷或同刻擂台中淘汰的照片会暂存在这里，方便你随时反悔救回。")
+                .foregroundColor(PPTheme.textPrimary)
+            Text("审阅时左滑或对比淘汰的照片会先暂存在这里，核对无误后再统一清理。")
                 .font(.caption)
-                .foregroundColor(.white.opacity(0.6))
+                .foregroundColor(PPTheme.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 42)
+            Spacer()
         }
     }
 
@@ -159,10 +163,10 @@ struct TrashVaultView: View {
                 ledger.confirmSystemDeletionSucceeded(for: deletedIDs, fallbackBytesByID: bytesSnapshot)
                 await library.reloadLibraryIndex()
                 HapticEngine.shared.sprintMilestoneReached()
-                alertMessage = "已成功将 \(deletedIDs.count) 张照片移入系统“最近删除”，预计腾出 \(freedPreview) 空间（如需立即释放物理闪存，可在系统相册“最近删除”中清空）。"
+                alertMessage = "已将 \(deletedIDs.count) 张照片移入系统“最近删除”，预计腾出 \(freedPreview) 空间。"
             }
         } catch {
-            // 用户在系统弹窗点击了“取消”时，保留暂存队列原封不动，绝不误清账本
+            // 用户取消系统弹窗时保留暂存项不丢失
         }
     }
 }
@@ -183,26 +187,20 @@ private struct StagedTrashGridCell: View {
 
                 HStack {
                     Text(ByteFormatterUtil.format(bytes: entry.estimatedBytes))
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(.system(size: 10, weight: .medium).monospacedDigit())
+                        .foregroundColor(PPTheme.textPrimary)
                     Spacer()
                     Button(action: onRescue) {
-                        Text("救回")
-                            .font(.system(size: 10, weight: .heavy))
-                            .foregroundColor(.black)
-                            .padding(.horizontal, 7)
+                        Text("恢复")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                            .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(Color(red: 0.18, green: 0.90, blue: 0.62), in: Capsule())
+                            .background(PPTheme.iceSilver, in: Capsule())
                     }
                 }
                 .padding(6)
-                .background(
-                    LinearGradient(
-                        colors: [.clear, .black.opacity(0.78)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .background(.ultraThinMaterial)
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
@@ -221,37 +219,45 @@ private struct StagedItemPreviewSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                SyncZoomImageView(
-                    assetID: entry.assetID,
-                    library: library,
-                    scale: $scale,
-                    normalizedOffset: $offset
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .padding(.horizontal, 14)
+            ZStack {
+                NordicCanvasBackground()
 
-                Text("来源：\(entry.sourceTag) · 占用 \(ByteFormatterUtil.format(bytes: entry.estimatedBytes))")
-                    .font(.caption)
-                    .foregroundColor(.white.opacity(0.7))
+                VStack(spacing: 16) {
+                    SyncZoomImageView(
+                        assetID: entry.assetID,
+                        library: library,
+                        scale: $scale,
+                        normalizedOffset: $offset
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6)
+                    )
+                    .padding(.horizontal, 14)
 
-                Button(action: onRescue) {
-                    Label("救回此照片（标记为保留）", systemImage: "arrow.uturn.backward.circle.fill")
-                        .font(.headline)
-                        .foregroundColor(.black)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 15)
-                        .background(Color(red: 0.18, green: 0.90, blue: 0.62), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    Text("\(entry.sourceTag)  ·  占用 \(ByteFormatterUtil.format(bytes: entry.estimatedBytes))")
+                        .font(.caption)
+                        .foregroundColor(PPTheme.textSecondary)
+
+                    Button(action: onRescue) {
+                        Label("恢复并保留此照片", systemImage: "arrow.uturn.backward")
+                            .font(.headline)
+                            .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 15)
+                            .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 16)
             }
-            .background(Color(red: 0.05, green: 0.06, blue: 0.09).ignoresSafeArea())
-            .navigationTitle("淘汰前细节复核")
+            .navigationTitle("大图复核")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("关闭") { dismiss() }
+                        .foregroundColor(PPTheme.iceSilver)
                 }
             }
         }

@@ -12,41 +12,41 @@ enum FilterLens: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .allUnreviewed: return "全量时光流"
-        case .screenshotsOnly: return "截图逐张审"
+        case .allUnreviewed: return "全量待审"
+        case .screenshotsOnly: return "截图专审"
         case .videosAndHighMP: return "视频与大图"
-        case .livePhotosOnly: return "实况照片流"
-        case .randomSprint30: return "30帧随机盲盒"
+        case .livePhotosOnly: return "实况照片"
+        case .randomSprint30: return "随机 30 张"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .allUnreviewed: return "按时间倒序逐帧自主去留"
-        case .screenshotsOnly: return "高频临时截图，逐张过目防误删"
-        case .videosAndHighMP: return "优先攻克高占用视频与高像素照片"
-        case .livePhotosOnly: return "长按或点按检视动态瞬间与声音"
-        case .randomSprint30: return "随机抽取 30 张无压力微冲刺"
+        case .allUnreviewed: return "按时间从新到旧逐张过目"
+        case .screenshotsOnly: return "集中清理临时截图防误删"
+        case .videosAndHighMP: return "优先腾出大体积媒体空间"
+        case .livePhotosOnly: return "点按检视动态画面与声音"
+        case .randomSprint30: return "无压力碎片化随手清一组"
         }
     }
 
     var iconName: String {
         switch self {
-        case .allUnreviewed: return "sparkles.rectangle.stack.fill"
+        case .allUnreviewed: return "rectangle.stack"
         case .screenshotsOnly: return "viewfinder.rectangular"
-        case .videosAndHighMP: return "externaldrive.fill.badge.timemachine"
-        case .livePhotosOnly: return "livephoto.play"
-        case .randomSprint30: return "dice.fill"
+        case .videosAndHighMP: return "arrow.up.right.video"
+        case .livePhotosOnly: return "livephoto"
+        case .randomSprint30: return "sparkles"
         }
     }
 
     var accentColor: Color {
         switch self {
-        case .allUnreviewed: return Color(red: 0.18, green: 0.90, blue: 0.62)
-        case .screenshotsOnly: return Color(red: 0.35, green: 0.78, blue: 0.98)
-        case .videosAndHighMP: return Color(red: 1.00, green: 0.56, blue: 0.32)
-        case .livePhotosOnly: return Color(red: 1.00, green: 0.82, blue: 0.40)
-        case .randomSprint30: return Color(red: 0.75, green: 0.52, blue: 1.00)
+        case .allUnreviewed: return PPTheme.iceSilver
+        case .screenshotsOnly: return PPTheme.frostBlue
+        case .videosAndHighMP: return Color(red: 0.68, green: 0.78, blue: 0.90)
+        case .livePhotosOnly: return PPTheme.keepMint
+        case .randomSprint30: return Color(red: 0.75, green: 0.80, blue: 0.94)
         }
     }
 }

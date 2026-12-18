@@ -26,38 +26,43 @@ struct HomeDashboardView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    if library.isLimitedAccess {
-                        limitedAccessBanner
+            ZStack {
+                NordicCanvasBackground()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 26) {
+                        if library.isLimitedAccess {
+                            limitedAccessBanner
+                        }
+
+                        heroStatsCard
+
+                        lensSection
+
+                        if !pendingMomentClusters.isEmpty {
+                            momentArenaSection
+                        }
+
+                        monthSlicesSection
                     }
-
-                    heroStatsCard
-
-                    lensSection
-
-                    if !pendingMomentClusters.isEmpty {
-                        momentArenaSection
-                    }
-
-                    monthSlicesSection
+                    .padding(.horizontal, 18)
+                    .padding(.top, 10)
+                    .padding(.bottom, 28)
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
             }
-            .background(Color(red: 0.04, green: 0.05, blue: 0.08).ignoresSafeArea())
-            .navigationTitle("留帧 PurePick")
+            .navigationTitle("留帧")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if library.isIndexing {
                         ProgressView()
-                            .tint(.white)
+                            .tint(PPTheme.iceSilver)
                     } else {
                         Button {
                             Task { await library.reloadLibraryIndex() }
                         } label: {
                             Image(systemName: "arrow.clockwise")
-                                .foregroundColor(.white.opacity(0.8))
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundColor(PPTheme.textSecondary)
                         }
                     }
                 }
@@ -87,100 +92,102 @@ struct HomeDashboardView: View {
     private var limitedAccessBanner: some View {
         HStack(spacing: 12) {
             Image(systemName: "photo.badge.plus")
-                .font(.title3)
-                .foregroundColor(.yellow)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundColor(PPTheme.frostBlue)
             VStack(alignment: .leading, spacing: 2) {
-                Text("当前为“部分照片访问”模式")
+                Text("当前仅授权访问部分照片")
                     .font(.caption.weight(.semibold))
-                    .foregroundColor(.white)
-                Text("点击右侧可随时向留帧授权更多待整理照片")
+                    .foregroundColor(PPTheme.textPrimary)
+                Text("可随时添加需要整理的更多照片")
                     .font(.caption2)
-                    .foregroundColor(.white.opacity(0.7))
+                    .foregroundColor(PPTheme.textSecondary)
             }
             Spacer()
-            Button("扩展照片") {
+            Button("添加照片") {
                 library.presentLimitedLibraryPicker()
             }
-            .font(.caption.weight(.bold))
-            .padding(.horizontal, 10)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(Color.yellow.opacity(0.22), in: Capsule())
-            .foregroundColor(.yellow)
+            .background(PPTheme.iceSilver.opacity(0.14), in: Capsule())
+            .foregroundColor(PPTheme.iceSilver)
         }
         .padding(14)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.18)
     }
 
-    // MARK: - 顶部战果总览卡
+    // MARK: - 顶部清冷雾面玻璃总览卡
 
     private var heroStatsCard: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("累计已释放空间")
+                    Text("已释放存储空间")
                         .font(.caption)
-                        .foregroundColor(.white.opacity(0.68))
+                        .foregroundColor(PPTheme.textSecondary)
                     Text(ByteFormatterUtil.format(bytes: ledger.stats.totalFreedBytes))
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .foregroundColor(Color(red: 0.18, green: 0.90, blue: 0.62))
+                        .font(.system(size: 36, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundColor(PPTheme.textPrimary)
                 }
+
                 Spacer()
+
                 if ledger.stagedTrash.count > 0 {
                     Button {
                         selectedTab = .trashVault
                     } label: {
-                        VStack(alignment: .trailing, spacing: 4) {
-                            Text("暂存箱待释放")
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text("暂存待清理")
                                 .font(.caption2)
-                                .foregroundColor(.white.opacity(0.75))
+                                .foregroundColor(PPTheme.textSecondary)
                             Text("\(ledger.stagedTrash.count) 张 · \(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))")
-                                .font(.caption.weight(.bold))
-                                .foregroundColor(Color(red: 1.0, green: 0.42, blue: 0.48))
+                                .font(.caption.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundColor(PPTheme.trashRose)
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(Color(red: 1.0, green: 0.35, blue: 0.44).opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(PPTheme.trashRose.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(PPTheme.trashRose.opacity(0.24), lineWidth: 0.6)
+                        )
                     }
                 }
             }
 
-            Divider().background(Color.white.opacity(0.12))
+            Rectangle()
+                .fill(Color.white.opacity(0.08))
+                .frame(height: 0.6)
 
             HStack {
                 StatMetricItem(title: "待审阅", value: "\(unreviewedTotalCount)")
                 Spacer()
-                StatMetricItem(title: "已亲手审阅", value: "\(ledger.stats.totalReviewedCount)")
+                StatMetricItem(title: "已审阅", value: "\(ledger.stats.totalReviewedCount)")
                 Spacer()
-                StatMetricItem(title: "犹豫冰盒", value: "\(ledger.icebox.count)")
+                StatMetricItem(title: "冰盒冷却", value: "\(ledger.icebox.count)")
                 Spacer()
-                StatMetricItem(title: "30帧冲刺", value: "\(ledger.stats.completedSprintsCount) 次")
+                StatMetricItem(title: "完成冲刺", value: "\(ledger.stats.completedSprintsCount)")
             }
         }
-        .padding(20)
-        .background(
-            LinearGradient(
-                colors: [
-                    Color(red: 0.10, green: 0.13, blue: 0.20),
-                    Color(red: 0.08, green: 0.10, blue: 0.15)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
-        )
+        .padding(22)
+        .frostedGlassCard(cornerRadius: 24, rimOpacity: 0.26)
     }
 
-    // MARK: - 自主精筛透镜
+    // MARK: - 分类筛选入口（干净清晰、一眼明了）
 
     private var lensSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("自主精筛透镜（仅过滤流 · 零自动删）")
-                .font(.headline)
-                .foregroundColor(.white)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("分类逐张审阅")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(PPTheme.textPrimary)
+                Spacer()
+                Text("仅按类型筛选 · 绝不自动删")
+                    .font(.caption2)
+                    .foregroundColor(PPTheme.textMuted)
+            }
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(FilterLens.allCases) { lens in
@@ -188,55 +195,53 @@ struct HomeDashboardView: View {
                     Button {
                         presentedScope = .lens(lens)
                     } label: {
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 12) {
                             HStack {
                                 Image(systemName: lens.iconName)
-                                    .font(.system(size: 18, weight: .semibold))
+                                    .font(.system(size: 17, weight: .medium))
                                     .foregroundColor(lens.accentColor)
                                 Spacer()
-                                Text("\(count) 张")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundColor(.white.opacity(0.85))
-                                    .padding(.horizontal, 8)
+                                Text("\(count)")
+                                    .font(.caption.monospacedDigit().weight(.medium))
+                                    .foregroundColor(PPTheme.textSecondary)
+                                    .padding(.horizontal, 9)
                                     .padding(.vertical, 3)
-                                    .background(Color.white.opacity(0.08), in: Capsule())
+                                    .background(Color.white.opacity(0.06), in: Capsule())
                             }
-                            Text(lens.title)
-                                .font(.subheadline.weight(.bold))
-                                .foregroundColor(.white)
-                            Text(lens.subtitle)
-                                .font(.caption2)
-                                .foregroundColor(.white.opacity(0.62))
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(lens.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundColor(PPTheme.textPrimary)
+                                Text(lens.subtitle)
+                                    .font(.caption2)
+                                    .foregroundColor(PPTheme.textSecondary)
+                                    .lineLimit(1)
+                            }
                         }
-                        .padding(14)
+                        .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(red: 0.09, green: 0.11, blue: 0.16), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .stroke(lens.accentColor.opacity(0.22), lineWidth: 1)
-                        )
+                        .frostedGlassCard(cornerRadius: 20, rimOpacity: 0.18)
                     }
                     .disabled(count == 0)
-                    .opacity(count == 0 ? 0.45 : 1.0)
+                    .opacity(count == 0 ? 0.42 : 1.0)
                 }
             }
         }
     }
 
-    // MARK: - 同刻连拍守擂直达
+    // MARK: - 同刻连拍双图对比直达
 
     private var momentArenaSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("同刻连拍擂台直达", systemImage: "crown.fill")
-                    .font(.headline)
-                    .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.40))
+                Text("同刻连拍比选")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(PPTheme.textPrimary)
                 Spacer()
-                Text("共 \(pendingMomentClusters.count) 组连拍簇")
+                Text("\(pendingMomentClusters.count) 组待选")
                     .font(.caption)
-                    .foregroundColor(.white.opacity(0.65))
+                    .foregroundColor(PPTheme.textSecondary)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -246,21 +251,21 @@ struct HomeDashboardView: View {
                             selectedArenaCluster = cluster
                         } label: {
                             HStack(spacing: 12) {
-                                AsyncThumbnailSquare(assetID: cluster.assets[0].id, library: library, size: 54)
+                                AsyncThumbnailSquare(assetID: cluster.assets[0].id, library: library, size: 52)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(cluster.titleText)
-                                        .font(.caption.weight(.bold))
-                                        .foregroundColor(.white)
-                                    Text("双图同步缩放 PK 留优")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundColor(PPTheme.textPrimary)
+                                    Text("双图同步放大选最优")
                                         .font(.caption2)
-                                        .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.40))
+                                        .foregroundColor(PPTheme.frostBlue)
                                 }
                                 Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundColor(.white.opacity(0.45))
+                                    .font(.caption2)
+                                    .foregroundColor(PPTheme.textMuted)
                             }
-                            .padding(10)
-                            .background(Color(red: 0.11, green: 0.13, blue: 0.19), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(11)
+                            .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.18)
                         }
                     }
                 }
@@ -268,18 +273,18 @@ struct HomeDashboardView: View {
         }
     }
 
-    // MARK: - 年月时光切片
+    // MARK: - 按月整理进度
 
     private var monthSlicesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("年月时光切片")
-                .font(.headline)
-                .foregroundColor(.white)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("按月浏览整理")
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(PPTheme.textPrimary)
 
             if library.monthSlices.isEmpty {
-                Text(library.isIndexing ? "正在建立本地轻量索引…" : "相册暂无可审阅照片")
+                Text(library.isIndexing ? "正在读取本地相册目录…" : "暂无可整理照片")
                     .font(.subheadline)
-                    .foregroundColor(.white.opacity(0.6))
+                    .foregroundColor(PPTheme.textSecondary)
                     .padding(.vertical, 24)
             } else {
                 LazyVStack(spacing: 10) {
@@ -295,32 +300,32 @@ struct HomeDashboardView: View {
                         } label: {
                             HStack(spacing: 14) {
                                 if let coverID = slice.assetIDs.first {
-                                    AsyncThumbnailSquare(assetID: coverID, library: library, size: 52)
+                                    AsyncThumbnailSquare(assetID: coverID, library: library, size: 50)
                                 }
 
-                                VStack(alignment: .leading, spacing: 6) {
+                                VStack(alignment: .leading, spacing: 7) {
                                     HStack {
                                         Text(slice.displayTitle)
-                                            .font(.subheadline.weight(.bold))
-                                            .foregroundColor(.white)
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundColor(PPTheme.textPrimary)
                                         Spacer()
                                         if unreviewed == 0 {
-                                            Label("已净空", systemImage: "checkmark.seal.fill")
-                                                .font(.caption.weight(.bold))
-                                                .foregroundColor(Color(red: 0.18, green: 0.90, blue: 0.62))
+                                            Text("已整理完毕 ✓")
+                                                .font(.caption.weight(.medium))
+                                                .foregroundColor(PPTheme.keepMint)
                                         } else {
-                                            Text("待审 \(unreviewed) / 共 \(slice.totalCount)")
-                                                .font(.caption)
-                                                .foregroundColor(.white.opacity(0.72))
+                                            Text("剩 \(unreviewed) / \(slice.totalCount)")
+                                                .font(.caption.monospacedDigit())
+                                                .foregroundColor(PPTheme.textSecondary)
                                         }
                                     }
 
                                     ProgressView(value: progress)
-                                        .tint(Color(red: 0.18, green: 0.90, blue: 0.62))
+                                        .tint(unreviewed == 0 ? PPTheme.keepMint : PPTheme.frostBlue)
                                 }
                             }
-                            .padding(12)
-                            .background(Color(red: 0.09, green: 0.11, blue: 0.15), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(13)
+                            .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.16)
                         }
                         .disabled(unreviewed == 0)
                     }
@@ -354,15 +359,15 @@ private struct StatMetricItem: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.caption2)
-                .foregroundColor(.white.opacity(0.6))
+                .foregroundColor(PPTheme.textMuted)
             Text(value)
-                .font(.subheadline.weight(.bold))
-                .foregroundColor(.white)
+                .font(.subheadline.monospacedDigit().weight(.semibold))
+                .foregroundColor(PPTheme.textPrimary)
         }
     }
 }
 
-/// 复用型异步缩略图小方格（离开屏幕自动取消请求）
+/// 异步缩略图组件（清冷细描边圆角）
 struct AsyncThumbnailSquare: View {
     let assetID: String
     @ObservedObject var library: PhotoLibraryService
@@ -373,7 +378,7 @@ struct AsyncThumbnailSquare: View {
 
     var body: some View {
         ZStack {
-            Color.white.opacity(0.06)
+            Color.white.opacity(0.05)
             if let image {
                 Image(uiImage: image)
                     .resizable()
@@ -381,7 +386,11 @@ struct AsyncThumbnailSquare: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.6)
+        )
         .task(id: assetID) {
             library.cancelImageRequest(reqID)
             let px = size * min(3.0, UIScreen.main.scale)
