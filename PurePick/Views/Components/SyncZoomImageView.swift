@@ -19,7 +19,7 @@ struct SyncZoomImageView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Color(red: 0.05, green: 0.07, blue: 0.10)
+                Color(uiColor: .secondarySystemBackground)
 
                 if let image {
                     Image(uiImage: image)
@@ -32,7 +32,7 @@ struct SyncZoomImageView: View {
                         )
                 } else {
                     ProgressView()
-                        .tint(PPTheme.iceSilver.opacity(0.75))
+                        .tint(PPTheme.accentBlue)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)

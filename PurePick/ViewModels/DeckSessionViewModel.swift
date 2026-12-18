@@ -19,7 +19,7 @@ enum SessionScope: Identifiable, Equatable {
         switch self {
         case .lens(let l): return l.title
         case .month(let m): return m.displayTitle
-        case .iceboxReview: return "冰盒到期复审"
+        case .iceboxReview: return "待定照片重选"
         }
     }
 }
@@ -147,7 +147,7 @@ final class DeckSessionViewModel: ObservableObject {
             estimated = AssetXRayAnalyzer.quickEstimatedBytes(for: phAsset)
         }
 
-        ledger.stageForTrash(stub.id, estimatedBytes: estimated, sourceTag: "单张自主左滑", recordUndo: true)
+        ledger.stageForTrash(stub.id, estimatedBytes: estimated, sourceTag: "手动左滑待删", recordUndo: true)
         advanceAfterDecision()
     }
 

@@ -282,7 +282,7 @@ final class ArenaDuelViewModel: ObservableObject {
         } else {
             bytes = 0
         }
-        ledger.stageForTrash(stub.id, estimatedBytes: bytes, sourceTag: "同刻擂台淘汰", recordUndo: false)
+        ledger.stageForTrash(stub.id, estimatedBytes: bytes, sourceTag: "连拍对比淘汰", recordUndo: false)
     }
 
     private func refreshPairXRay() {

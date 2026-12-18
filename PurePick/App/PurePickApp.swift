@@ -14,7 +14,8 @@ struct PurePickApp: App {
     var body: some Scene {
         WindowGroup {
             RootTabView(library: library, ledger: ledger, permissions: permissions)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(permissions.appearanceMode.colorScheme)
+                .tint(PPTheme.accentBlue)
                 .onAppear {
                     let ledgerRef = ledger
                     let permRef = permissions

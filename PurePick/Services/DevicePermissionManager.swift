@@ -13,6 +13,7 @@ final class DevicePermissionManager: ObservableObject {
         static let iceboxNotifyEnabled = "pp_pref_icebox_notify_enabled"
         static let biometricLockEnabled = "pp_pref_biometric_lock_enabled"
         static let iceboxCooldownHours = "pp_pref_icebox_cooldown_hours"
+        static let appearanceMode = "pp_pref_appearance_mode"
     }
 
     static let iceboxNotificationIdentifier = "com.purepick.photojudge.icebox.ready"
@@ -56,6 +57,12 @@ final class DevicePermissionManager: ObservableObject {
         }
     }
 
+    @Published var appearanceMode: AppAppearanceMode {
+        didSet {
+            UserDefaults.standard.set(appearanceMode.rawValue, forKey: Keys.appearanceMode)
+        }
+    }
+
     init() {
         let defaults = UserDefaults.standard
         let haptics = defaults.object(forKey: Keys.hapticsEnabled) as? Bool ?? true
@@ -63,12 +70,14 @@ final class DevicePermissionManager: ObservableObject {
         let notify = defaults.object(forKey: Keys.iceboxNotifyEnabled) as? Bool ?? false
         let bioLock = defaults.object(forKey: Keys.biometricLockEnabled) as? Bool ?? false
         let savedHours = defaults.object(forKey: Keys.iceboxCooldownHours) as? Double ?? 24.0
+        let savedAppearance = defaults.object(forKey: Keys.appearanceMode) as? Int ?? 0
 
         self.isHapticsEnabled = haptics
         self.defaultShowXRay = xray
         self.isIceboxReminderEnabled = notify
         self.isBiometricLockEnabled = bioLock
         self.iceboxCooldownHours = [6.0, 12.0, 24.0, 72.0].contains(savedHours) ? savedHours : 24.0
+        self.appearanceMode = AppAppearanceMode(rawValue: savedAppearance) ?? .system
         self.isAppLocked = bioLock
         self.shouldAutoPromptOnNextActive = bioLock
 
@@ -146,8 +155,8 @@ final class DevicePermissionManager: ObservableObject {
         let safeDelay = max(6.0, rawDelay)
 
         let content = UNMutableNotificationContent()
-        content.title = "犹豫冰盒已完成冷却"
-        content.body = "之前暂存的照片已完成沉淀，现在可以打开留帧从容决定去留。"
+        content.title = "待定照片可以重新挑选了"
+        content.body = "之前放进“待定”的照片已经过了一天，现在打开留帧看看留还是删吧。"
         content.sound = .default
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: safeDelay, repeats: false)

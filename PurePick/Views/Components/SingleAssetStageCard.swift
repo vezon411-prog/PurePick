@@ -1,8 +1,9 @@
 import SwiftUI
 import Photos
 
-/// 独立解耦的单张照片/实况/视频主舞台卡片组件（遵循 Apple HIG 对比度、44pt 热区与无障碍规范）
+/// 独立照片/实况/视频舞台卡片（App Store 圆润悬浮画框 + 自适应照片毛玻璃徽章 + 丝滑淡入过渡）
 struct SingleAssetStageCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     let stub: AssetStub
     let xray: AssetXRayReport?
     let showXRay: Bool
@@ -18,8 +19,8 @@ struct SingleAssetStageCard: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color(red: 0.055, green: 0.075, blue: 0.105))
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(colorScheme == .dark ? Color(white: 0.09) : Color(white: 0.95))
 
             if stub.mediaKind == .video && isForegroundCard {
                 InlineVideoPreviewView(assetID: stub.id, library: library)
@@ -36,10 +37,11 @@ struct SingleAssetStageCard: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
+                    .transition(.opacity)
                     .accessibilityLabel("\(stub.mediaKind.badgeTitle)，拍摄于 \(stub.formattedCreationDate)")
             } else {
                 ProgressView()
-                    .tint(PPTheme.iceSilver.opacity(0.75))
+                    .tint(PPTheme.accentBlue)
             }
 
             VStack {
@@ -51,22 +53,26 @@ struct SingleAssetStageCard: View {
                 if showXRay && isForegroundCard {
                     xrayHudBar
                         .padding(12)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .animation(PPTheme.springSnappy, value: showXRay)
+            .animation(PPTheme.springSnappy, value: stub.isFavorite)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .strokeBorder(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.75
+                    Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.07),
+                    lineWidth: 0.6
                 )
         )
-        .shadow(color: Color.black.opacity(0.32), radius: 18, x: 0, y: 10)
+        .shadow(
+            color: Color.black.opacity(colorScheme == .dark ? 0.34 : 0.11),
+            radius: 20,
+            x: 0,
+            y: 10
+        )
         .task(id: stub.id) {
             loadVisualContent(for: stub.id)
         }
@@ -84,41 +90,41 @@ struct SingleAssetStageCard: View {
                 Button {
                     triggerLivePhotoPlayback()
                 } label: {
-                    Label("实况 · 播放", systemImage: "livephoto.play")
+                    Label("实况 · 点按播放", systemImage: "livephoto.play")
                         .font(.caption.weight(.semibold))
-                        .foregroundColor(PPTheme.textPrimary)
+                        .foregroundColor(.white)
                         .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.24)
+                        .frame(minHeight: 34)
+                        .photoOverlayFrost(cornerRadius: 18)
                 }
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 18))
                 .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
                 .accessibilityLabel("播放实况照片动态与声音")
             } else {
                 Label(stub.mediaKind.badgeTitle, systemImage: stub.mediaKind.systemIcon)
-                    .font(.caption2.weight(.medium))
-                    .foregroundColor(PPTheme.textPrimary)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
+                    .photoOverlayFrost(cornerRadius: 18)
             }
 
             if stub.isHDR {
                 Text("HDR")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundColor(PPTheme.iceSilver)
+                    .font(.caption2.weight(.bold))
+                    .foregroundColor(.white)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
-                    .photoOverlayFrost(cornerRadius: 14, rimOpacity: 0.18)
+                    .photoOverlayFrost(cornerRadius: 14)
             }
 
             if let dur = stub.durationBadge {
                 Text(dur)
                     .font(.caption2.monospacedDigit().weight(.semibold))
-                    .foregroundColor(PPTheme.textPrimary)
+                    .foregroundColor(.white)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
-                    .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
+                    .photoOverlayFrost(cornerRadius: 18)
             }
 
             Spacer()
@@ -126,18 +132,19 @@ struct SingleAssetStageCard: View {
             if let cp = cloudProgress, cp < 0.99 {
                 Text("iCloud \(Int(cp * 100))%")
                     .font(.caption2.monospacedDigit().weight(.medium))
-                    .foregroundColor(PPTheme.frostBlue)
+                    .foregroundColor(.white)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
-                    .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
+                    .photoOverlayFrost(cornerRadius: 18)
             }
 
             if stub.isFavorite {
                 Image(systemName: "heart.fill")
                     .font(.caption)
-                    .foregroundColor(PPTheme.trashRose)
+                    .foregroundColor(Color(red: 1.0, green: 0.34, blue: 0.44))
                     .padding(8)
-                    .photoOverlayFrost(cornerRadius: 18, rimOpacity: 0.20)
+                    .photoOverlayFrost(cornerRadius: 18)
+                    .transition(.scale.combined(with: .opacity))
                     .accessibilityLabel("已在系统相册收藏")
             }
         }
@@ -149,40 +156,43 @@ struct SingleAssetStageCard: View {
                 HStack(spacing: 7) {
                     if let xray {
                         Text(xray.formatBadge)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundColor(PPTheme.iceSilver)
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+                            .background(Color.white.opacity(0.20), in: RoundedRectangle(cornerRadius: 5))
 
                         Text(xray.formattedSize)
                             .font(.caption.monospacedDigit().weight(.semibold))
-                            .foregroundColor(xray.isHeavyFile ? PPTheme.frostBlue : PPTheme.textPrimary)
+                            .foregroundColor(xray.isHeavyFile ? Color(red: 1.0, green: 0.80, blue: 0.35) : .white)
+                            .numericRollTransition()
 
                         Text("·")
-                            .foregroundColor(PPTheme.textMuted)
+                            .foregroundColor(.white.opacity(0.55))
 
                         Text(xray.sharpnessHint)
                             .font(.caption2)
                             .foregroundColor(
-                                xray.sharpnessScore >= 72 ? PPTheme.keepMint : PPTheme.textSecondary
+                                xray.sharpnessScore >= 72
+                                    ? Color(red: 0.45, green: 0.95, blue: 0.65)
+                                    : .white.opacity(0.88)
                             )
                     } else {
-                        Text("\(stub.resolutionBadge) · 正在读取详情…")
+                        Text("\(stub.resolutionBadge) · 读取照片信息中…")
                             .font(.caption2)
-                            .foregroundColor(PPTheme.textSecondary)
+                            .foregroundColor(.white.opacity(0.85))
                     }
                 }
 
                 Text("\(stub.formattedCreationDate)  ·  \(stub.resolutionBadge)")
                     .font(.caption2.monospacedDigit())
-                    .foregroundColor(PPTheme.textSecondary.opacity(0.82))
+                    .foregroundColor(.white.opacity(0.75))
             }
             Spacer()
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 10)
-        .photoOverlayFrost(cornerRadius: 15, rimOpacity: 0.20)
+        .photoOverlayFrost(cornerRadius: 16)
         .accessibilityElement(children: .combine)
     }
 
@@ -202,7 +212,9 @@ struct SingleAssetStageCard: View {
             },
             onResult: { img, isDegraded in
                 guard targetID == self.stub.id, let img else { return }
-                self.image = img
+                withAnimation(.easeOut(duration: 0.16)) {
+                    self.image = img
+                }
                 if !isDegraded {
                     self.cloudProgress = nil
                 }

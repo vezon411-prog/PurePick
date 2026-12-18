@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 import UIKit
 
-/// 单次 O(N) 聚合的首页仪表盘快照，避免 SwiftUI body 重绘时重复进行 6 次全量数组扫描
+/// 单趟 O(N) 聚合的首页统计快照
 private struct DashboardSummary {
     var unreviewedTotal: Int = 0
     var screenshotsCount: Int = 0
@@ -37,7 +37,6 @@ struct HomeDashboardView: View {
     @State private var selectedArenaCluster: MomentCluster?
     @State private var showSettingsSheet: Bool = false
 
-    /// 单趟线性聚合所有未审计数与连拍簇（数千张相册 120Hz 零掉帧）
     private func makeSummary() -> DashboardSummary {
         var summary = DashboardSummary()
         for stub in library.allStubs where ledger.isUnreviewed(stub.id) {
@@ -69,56 +68,64 @@ struct HomeDashboardView: View {
                 NordicCanvasBackground()
 
                 ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 26) {
+                    VStack(alignment: .leading, spacing: 24) {
                         if library.isLimitedAccess {
                             limitedAccessBanner
+                                .transition(.move(edge: .top).combined(with: .opacity))
                         }
 
                         heroStatsCard(unreviewedTotal: summary.unreviewedTotal)
+
+                        miniGamesPromoBanner
 
                         lensSection(summary: summary)
 
                         if !summary.pendingClusters.isEmpty {
                             momentArenaSection(clusters: summary.pendingClusters)
+                                .transition(.opacity)
                         }
 
                         monthSlicesSection(unreviewedByMonth: summary.unreviewedByMonth)
                     }
                     .padding(.horizontal, 18)
-                    .padding(.top, 10)
+                    .padding(.top, 8)
                     .padding(.bottom, 28)
+                    .animation(PPTheme.springSmooth, value: summary.unreviewedTotal)
                 }
             }
-            .navigationTitle("留帧")
+            .navigationTitle("相册整理")
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
                     if library.isIndexing {
                         ProgressView()
-                            .tint(PPTheme.iceSilver)
+                            .tint(PPTheme.accentBlue)
                             .frame(width: 44, height: 44)
-                            .accessibilityLabel("正在读取本地相册索引")
+                            .accessibilityLabel("正在读取本地相册")
                     } else {
                         Button {
+                            HapticEngine.shared.thresholdTick()
                             Task { await library.reloadLibraryIndex() }
                         } label: {
                             Image(systemName: "arrow.clockwise")
-                                .font(.callout.weight(.medium))
-                                .foregroundColor(PPTheme.textSecondary)
+                                .font(.body.weight(.medium))
+                                .foregroundColor(PPTheme.accentBlue)
                                 .frame(minWidth: 44, minHeight: 44)
                         }
-                        .accessibilityLabel("刷新本地相册索引")
+                        .accessibilityLabel("刷新本地相册")
                     }
 
                     Button {
+                        HapticEngine.shared.thresholdTick()
                         showSettingsSheet = true
                     } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.callout.weight(.medium))
-                            .foregroundColor(PPTheme.iceSilver)
+                        Image(systemName: "gearshape")
+                            .font(.body.weight(.medium))
+                            .foregroundColor(PPTheme.accentBlue)
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .accessibilityIdentifier("dashboard_settings_btn")
-                    .accessibilityLabel("打开权限与设置中心")
+                    .accessibilityLabel("打开设置与权限")
                 }
             }
             .sheet(isPresented: $showSettingsSheet) {
@@ -138,7 +145,9 @@ struct HomeDashboardView: View {
                         isEmbeddedInTab: false,
                         onJumpToTrash: {
                             presentedScope = nil
-                            selectedTab = .trashVault
+                            withAnimation(PPTheme.springSmooth) {
+                                selectedTab = .trashVault
+                            }
                         }
                     )
                 }
@@ -154,16 +163,16 @@ struct HomeDashboardView: View {
     private var limitedAccessBanner: some View {
         HStack(spacing: 12) {
             Image(systemName: "photo.badge.plus")
-                .font(.body.weight(.medium))
-                .foregroundColor(PPTheme.frostBlue)
+                .font(.title3)
+                .foregroundColor(PPTheme.accentBlue)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("当前仅授权访问部分照片")
-                    .font(.caption.weight(.semibold))
+                Text("当前只授权了部分照片")
+                    .font(.subheadline.weight(.semibold))
                     .foregroundColor(PPTheme.textPrimary)
-                Text("可随时添加需要整理的更多照片")
-                    .font(.caption2)
+                Text("随时可以添加更多需要整理的照片")
+                    .font(.caption)
                     .foregroundColor(PPTheme.textSecondary)
             }
             Spacer()
@@ -171,32 +180,33 @@ struct HomeDashboardView: View {
                 library.presentLimitedLibraryPicker()
             } label: {
                 Text("添加照片")
-                    .font(.caption.weight(.semibold))
+                    .font(.caption.weight(.bold))
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 38)
-                    .background(PPTheme.iceSilver.opacity(0.14), in: Capsule())
-                    .foregroundColor(PPTheme.iceSilver)
+                    .frame(minHeight: 34)
+                    .background(PPTheme.accentBlue, in: Capsule())
+                    .foregroundColor(.white)
             }
+            .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 17))
             .frame(minWidth: 44, minHeight: 44)
-            .accessibilityHint("打开 iOS 系统照片选择器，向留帧授权更多照片")
         }
         .padding(14)
-        .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.18)
+        .frostedGlassCard(cornerRadius: 18)
     }
 
-    // MARK: - 顶部清冷雾面玻璃总览卡
+    // MARK: - 顶部 App Store Today 风格总览卡片
 
     private func heroStatsCard(unreviewedTotal: Int) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("已释放存储空间")
-                        .font(.caption)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("累计释放空间")
+                        .font(.footnote.weight(.medium))
                         .foregroundColor(PPTheme.textSecondary)
                     Text(ByteFormatterUtil.format(bytes: ledger.stats.totalFreedBytes))
-                        .font(.largeTitle.weight(.semibold))
+                        .font(.largeTitle.weight(.bold))
                         .monospacedDigit()
                         .foregroundColor(PPTheme.textPrimary)
+                        .numericRollTransition()
                 }
                 .accessibilityElement(children: .combine)
 
@@ -204,160 +214,216 @@ struct HomeDashboardView: View {
 
                 if ledger.stagedTrash.count > 0 {
                     Button {
-                        selectedTab = .trashVault
+                        withAnimation(PPTheme.springSmooth) {
+                            selectedTab = .trashVault
+                        }
                     } label: {
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text("暂存待清理")
-                                .font(.caption2)
-                                .foregroundColor(PPTheme.textSecondary)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("待删清单")
+                                .font(.caption2.weight(.medium))
+                                .foregroundColor(PPTheme.deleteRed.opacity(0.85))
                             Text("\(ledger.stagedTrash.count) 张 · \(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))")
-                                .font(.caption.weight(.semibold))
+                                .font(.caption.weight(.bold))
                                 .monospacedDigit()
-                                .foregroundColor(PPTheme.trashRose)
+                                .foregroundColor(PPTheme.deleteRed)
+                                .numericRollTransition()
                         }
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
+                        .padding(.vertical, 8)
                         .frame(minHeight: 44)
-                        .background(PPTheme.trashRose.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(PPTheme.trashRose.opacity(0.24), lineWidth: 0.6)
-                        )
+                        .background(PPTheme.deleteRed.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
-                    .accessibilityLabel("前往暂存箱，当前有 \(ledger.stagedTrash.count) 张待清理，预计可释放 \(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))")
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 12))
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityLabel("查看待删清单，共 \(ledger.stagedTrash.count) 张")
                 }
             }
 
-            Rectangle()
-                .fill(Color.white.opacity(0.08))
-                .frame(height: 0.6)
-                .accessibilityHidden(true)
+            Divider()
 
             HStack {
-                StatMetricItem(title: "待审阅", value: "\(unreviewedTotal)")
+                StatMetricItem(title: "未整理", value: "\(unreviewedTotal)", tint: PPTheme.accentBlue)
                 Spacer()
-                StatMetricItem(title: "已审阅", value: "\(ledger.stats.totalReviewedCount)")
+                StatMetricItem(title: "已整理", value: "\(ledger.stats.totalReviewedCount)", tint: PPTheme.keepGreen)
                 Spacer()
-                StatMetricItem(title: "冰盒冷却", value: "\(ledger.icebox.count)")
+                StatMetricItem(title: "待定", value: "\(ledger.icebox.count)", tint: PPTheme.pendingIndigo)
                 Spacer()
-                StatMetricItem(title: "完成冲刺", value: "\(ledger.stats.completedSprintsCount)")
+                StatMetricItem(title: "已清理", value: "\(ledger.stats.totalPurgedCount)", tint: PPTheme.textPrimary)
             }
         }
-        .padding(22)
-        .frostedGlassCard(cornerRadius: 24, rimOpacity: 0.26)
+        .padding(20)
+        .frostedGlassCard(cornerRadius: 22)
     }
 
-    // MARK: - 分类筛选入口（干净清晰、一眼明了）
+    // MARK: - 趣味挑图小游戏快捷横幅（App Store Arcade 卡片风格）
+
+    private var miniGamesPromoBanner: some View {
+        Button {
+            HapticEngine.shared.thresholdTick()
+            withAnimation(PPTheme.springSmooth) {
+                selectedTab = .miniGames
+            }
+        } label: {
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [PPTheme.accentBlue, Color(uiColor: .systemIndigo)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 48, height: 48)
+                    Image(systemName: "gamecontroller.fill")
+                        .font(.title3)
+                        .foregroundColor(.white)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("选择困难？试试 10 种趣味小游戏")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundColor(PPTheme.textPrimary)
+                    Text("抛硬币 · 大转盘 · 八强淘汰赛 · 盲盒刮刮卡 · 解压戳泡泡")
+                        .font(.caption)
+                        .foregroundColor(PPTheme.textSecondary)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                Text("去玩")
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(PPTheme.accentBlue)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 32)
+                    .background(PPTheme.accentBlue.opacity(0.12), in: Capsule())
+            }
+            .padding(16)
+            .frostedGlassCard(cornerRadius: 20)
+        }
+        .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 20))
+        .accessibilityIdentifier("dashboard_minigames_banner")
+    }
+
+    // MARK: - 按类型挑选（App Store 悬浮白卡 + 柔和回弹动效）
 
     private func lensSection(summary: DashboardSummary) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("分类逐张审阅")
-                    .font(.subheadline.weight(.semibold))
+                Text("按类型挑选")
+                    .font(.title3.weight(.bold))
                     .foregroundColor(PPTheme.textPrimary)
                 Spacer()
-                Text("仅按类型筛选 · 绝不自动删")
-                    .font(.caption2)
-                    .foregroundColor(PPTheme.textMuted)
+                Text("只帮你分类 · 不自动删")
+                    .font(.caption)
+                    .foregroundColor(PPTheme.textSecondary)
             }
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(FilterLens.allCases) { lens in
                     let count = summary.count(for: lens)
                     Button {
+                        HapticEngine.shared.thresholdTick()
                         presentedScope = .lens(lens)
                     } label: {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
-                                Image(systemName: lens.iconName)
-                                    .font(.body.weight(.medium))
-                                    .foregroundColor(lens.accentColor)
+                                ZStack {
+                                    Circle()
+                                        .fill(lens.accentColor.opacity(0.14))
+                                        .frame(width: 34, height: 34)
+                                    Image(systemName: lens.iconName)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundColor(lens.accentColor)
+                                }
                                 Spacer()
                                 Text("\(count)")
-                                    .font(.caption.monospacedDigit().weight(.medium))
-                                    .foregroundColor(PPTheme.textSecondary)
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 3)
-                                    .background(Color.white.opacity(0.06), in: Capsule())
+                                    .font(.subheadline.monospacedDigit().weight(.bold))
+                                    .foregroundColor(count > 0 ? lens.accentColor : PPTheme.textMuted)
+                                    .numericRollTransition()
                             }
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(lens.title)
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.subheadline.weight(.bold))
                                     .foregroundColor(PPTheme.textPrimary)
                                 Text(lens.subtitle)
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .foregroundColor(PPTheme.textSecondary)
                                     .lineLimit(1)
                             }
                         }
                         .padding(16)
-                        .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
-                        .frostedGlassCard(cornerRadius: 20, rimOpacity: 0.18, interactive: true)
+                        .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
+                        .frostedGlassCard(cornerRadius: 20)
                     }
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 20))
                     .disabled(count == 0)
-                    .opacity(count == 0 ? 0.42 : 1.0)
-                    .accessibilityLabel("\(lens.title)，\(lens.subtitle)，共 \(count) 张待审阅")
+                    .opacity(count == 0 ? 0.48 : 1.0)
+                    .accessibilityLabel("\(lens.title)，共 \(count) 张未整理")
                 }
             }
         }
     }
 
-    // MARK: - 同刻连拍双图对比直达
+    // MARK: - 相似连拍对比
 
     private func momentArenaSection(clusters: [MomentCluster]) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("同刻连拍比选")
-                    .font(.subheadline.weight(.semibold))
+                Text("相似连拍对比")
+                    .font(.title3.weight(.bold))
                     .foregroundColor(PPTheme.textPrimary)
                 Spacer()
-                Text("\(clusters.count) 组待选")
-                    .font(.caption)
-                    .foregroundColor(PPTheme.textSecondary)
+                Text("\(clusters.count) 组可挑")
+                    .font(.footnote.weight(.medium))
+                    .foregroundColor(PPTheme.accentBlue)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(clusters.prefix(20)) { cluster in
                         Button {
+                            HapticEngine.shared.thresholdTick()
                             selectedArenaCluster = cluster
                         } label: {
                             HStack(spacing: 12) {
-                                AsyncThumbnailSquare(assetID: cluster.assets[0].id, library: library, size: 52)
+                                AsyncThumbnailSquare(assetID: cluster.assets[0].id, library: library, size: 54)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(cluster.titleText)
-                                        .font(.caption.weight(.semibold))
+                                        .font(.subheadline.weight(.semibold))
                                         .foregroundColor(PPTheme.textPrimary)
-                                    Text("双图同步放大选最优")
-                                        .font(.caption2)
-                                        .foregroundColor(PPTheme.frostBlue)
+                                    Text("上下大图同步放大挑最好的一张")
+                                        .font(.caption)
+                                        .foregroundColor(PPTheme.accentBlue)
                                 }
                                 Image(systemName: "chevron.right")
-                                    .font(.caption2)
+                                    .font(.caption.weight(.semibold))
                                     .foregroundColor(PPTheme.textMuted)
                             }
-                            .padding(11)
-                            .frame(minHeight: 68)
-                            .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.18, interactive: true)
+                            .padding(12)
+                            .frame(minHeight: 72)
+                            .frostedGlassCard(cornerRadius: 18)
                         }
-                        .accessibilityLabel("\(cluster.titleText)，点击进入双图同步放大比选")
+                        .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 18))
+                        .accessibilityLabel("\(cluster.titleText)，点击进入双图放大对比")
                     }
                 }
             }
         }
     }
 
-    // MARK: - 按月整理进度
+    // MARK: - 按月份整理
 
     private func monthSlicesSection(unreviewedByMonth: [String: Int]) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("按月浏览整理")
-                .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: 12) {
+            Text("按月份整理")
+                .font(.title3.weight(.bold))
                 .foregroundColor(PPTheme.textPrimary)
 
             if library.monthSlices.isEmpty {
-                Text(library.isIndexing ? "正在读取本地相册目录…" : "暂无可整理照片")
+                Text(library.isIndexing ? "正在读取手机相册…" : "暂无可整理照片")
                     .font(.subheadline)
                     .foregroundColor(PPTheme.textSecondary)
                     .padding(.vertical, 24)
@@ -370,41 +436,44 @@ struct HomeDashboardView: View {
 
                         Button {
                             if unreviewed > 0 {
+                                HapticEngine.shared.thresholdTick()
                                 presentedScope = .month(slice)
                             }
                         } label: {
                             HStack(spacing: 14) {
                                 if let coverID = slice.assetIDs.first {
-                                    AsyncThumbnailSquare(assetID: coverID, library: library, size: 50)
+                                    AsyncThumbnailSquare(assetID: coverID, library: library, size: 52)
                                 }
 
-                                VStack(alignment: .leading, spacing: 7) {
+                                VStack(alignment: .leading, spacing: 8) {
                                     HStack {
                                         Text(slice.displayTitle)
-                                            .font(.subheadline.weight(.medium))
+                                            .font(.body.weight(.semibold))
                                             .foregroundColor(PPTheme.textPrimary)
                                         Spacer()
                                         if unreviewed == 0 {
-                                            Text("已整理完毕 ✓")
-                                                .font(.caption.weight(.medium))
-                                                .foregroundColor(PPTheme.keepMint)
+                                            Text("已整理完 ✓")
+                                                .font(.caption.weight(.bold))
+                                                .foregroundColor(PPTheme.keepGreen)
                                         } else {
-                                            Text("剩 \(unreviewed) / \(slice.totalCount)")
-                                                .font(.caption.monospacedDigit())
+                                            Text("还剩 \(unreviewed) / \(slice.totalCount) 张")
+                                                .font(.caption.monospacedDigit().weight(.medium))
                                                 .foregroundColor(PPTheme.textSecondary)
+                                                .numericRollTransition()
                                         }
                                     }
 
                                     ProgressView(value: progress)
-                                        .tint(unreviewed == 0 ? PPTheme.keepMint : PPTheme.frostBlue)
+                                        .tint(unreviewed == 0 ? PPTheme.keepGreen : PPTheme.accentBlue)
                                 }
                             }
-                            .padding(13)
-                            .frame(minHeight: 72)
-                            .matteGlassRow(cornerRadius: 18, rimOpacity: 0.16)
+                            .padding(14)
+                            .frame(minHeight: 74)
+                            .matteGlassRow(cornerRadius: 18)
                         }
+                        .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 18))
                         .disabled(unreviewed == 0)
-                        .accessibilityLabel("\(slice.displayTitle)，剩余 \(unreviewed) 张待审阅，共 \(slice.totalCount) 张")
+                        .accessibilityLabel("\(slice.displayTitle)，还剩 \(unreviewed) 张未整理")
                     }
                 }
             }
@@ -415,21 +484,23 @@ struct HomeDashboardView: View {
 private struct StatMetricItem: View {
     let title: String
     let value: String
+    let tint: Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.caption2)
-                .foregroundColor(PPTheme.textMuted)
+                .font(.caption)
+                .foregroundColor(PPTheme.textSecondary)
             Text(value)
-                .font(.subheadline.monospacedDigit().weight(.semibold))
-                .foregroundColor(PPTheme.textPrimary)
+                .font(.headline.monospacedDigit().weight(.bold))
+                .foregroundColor(tint)
+                .numericRollTransition()
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-/// 异步缩略图组件（清冷细描边圆角 + 离开视口自动取消解码请求）
+/// 异步缩略图组件
 struct AsyncThumbnailSquare: View {
     let assetID: String
     @ObservedObject var library: PhotoLibraryService
@@ -440,7 +511,7 @@ struct AsyncThumbnailSquare: View {
 
     var body: some View {
         ZStack {
-            Color.white.opacity(0.05)
+            Color.primary.opacity(0.06)
             if let image {
                 Image(uiImage: image)
                     .resizable()
@@ -448,10 +519,10 @@ struct AsyncThumbnailSquare: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.6)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
         )
         .accessibilityHidden(true)
         .task(id: assetID) {

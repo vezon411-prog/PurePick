@@ -48,7 +48,13 @@ struct SwipeDeckContainerView: View {
     }
 }
 
-/// 四向手势精筛主舞台（清冷雾面玻璃风：画面留白通透，悬浮玻璃控制坞一眼明了）
+private enum CardThrowDirection {
+    case keepRight
+    case trashLeft
+    case pendingDown
+}
+
+/// 挑照片主界面（App Store 通透配色 + 沉浸式液态玻璃状态栏 + 120Hz 速度感知弹簧滑卡与后卡联动抬升）
 struct SwipeDeckView: View {
     @ObservedObject var session: DeckSessionViewModel
     @ObservedObject var library: PhotoLibraryService
@@ -58,22 +64,27 @@ struct SwipeDeckView: View {
     let onJumpToTrash: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var dragOffset: CGSize = .zero
     @State private var cardZoomScale: CGFloat = 1.0
     @State private var hasTriggeredThresholdTick: Bool = false
     @State private var transitioningAssetID: String? = nil
 
-    private let horizontalSwipeThreshold: CGFloat = 95
-    private let verticalSwipeThreshold: CGFloat = 105
+    private let horizontalSwipeThreshold: CGFloat = 90
+    private let verticalSwipeThreshold: CGFloat = 100
+
+    /// 后置下一张卡片随手指拖拽距离丝滑放大与提亮（0 -> 1）
+    private var interactiveDragProgress: CGFloat {
+        let distance = hypot(dragOffset.width, dragOffset.height)
+        return min(1.0, distance / 115.0)
+    }
 
     var body: some View {
         ZStack {
             NordicCanvasBackground()
 
             VStack(spacing: 12) {
-                topStatusHeader
-
                 if let current = session.currentStub {
                     ZStack {
                         if let next = session.nextStub {
@@ -84,8 +95,8 @@ struct SwipeDeckView: View {
                                 library: library,
                                 isForegroundCard: false
                             )
-                            .scaleEffect(0.96)
-                            .opacity(0.38)
+                            .scaleEffect(reduceMotion ? 1.0 : (0.94 + 0.06 * interactiveDragProgress))
+                            .opacity(0.55 + 0.45 * Double(interactiveDragProgress))
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                         }
@@ -100,7 +111,7 @@ struct SwipeDeckView: View {
                         .id(current.id)
                         .scaleEffect(cardZoomScale)
                         .offset(dragOffset)
-                        .rotationEffect(.degrees(Double(dragOffset.width / 24.0)))
+                        .rotationEffect(.degrees(reduceMotion ? 0 : Double(dragOffset.width / 22.0)))
                         .overlay(alignment: .center) {
                             gestureIntentStamp
                         }
@@ -111,7 +122,7 @@ struct SwipeDeckView: View {
                                     cardZoomScale = min(max(1.0, val), 3.5)
                                 }
                                 .onEnded { _ in
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) {
+                                    withAnimation(PPTheme.springSnappy) {
                                         cardZoomScale = 1.0
                                     }
                                 }
@@ -119,19 +130,28 @@ struct SwipeDeckView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, 14)
+                    .padding(.top, 6)
 
                     if let cluster = session.availableMomentCluster {
                         momentArenaPromptPill(cluster: cluster)
+                            .transition(.scale(scale: 0.94).combined(with: .opacity))
                     }
 
                     bottomFloatingGlassDock
                 } else {
                     emptyOrCompletedStateView
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 }
             }
-            .padding(.bottom, isEmbeddedInTab ? 14 : 10)
+            .padding(.bottom, isEmbeddedInTab ? 12 : 10)
+            .animation(PPTheme.springSmooth, value: session.currentStub?.id)
         }
         .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            GlassStatusHeaderBar {
+                topStatusHeaderContent
+            }
+        }
         .onAppear {
             session.reconcileQueueWithLedger()
         }
@@ -162,34 +182,38 @@ struct SwipeDeckView: View {
         }
     }
 
-    // MARK: - 顶栏：简洁标题进度 + 雾面玻璃透视开关与撤回钮（全控件 >= 44pt 触控热区）
+    // MARK: - 沉浸式毛玻璃状态栏顶栏（带原生半透明模糊与极细底部分割线）
 
-    private var topStatusHeader: some View {
+    private var topStatusHeaderContent: some View {
         HStack(spacing: 10) {
             if !isEmbeddedInTab {
                 Button {
                     dismiss()
                 } label: {
                     Image(systemName: "chevron.down")
-                        .font(.callout.weight(.medium))
-                        .foregroundColor(PPTheme.textPrimary)
-                        .frame(width: 44, height: 44)
-                        .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.20, interactive: true)
+                        .font(.body.weight(.semibold))
+                        .foregroundColor(PPTheme.accentBlue)
+                        .frame(width: 40, height: 40)
+                        .background(PPTheme.accentBlue.opacity(0.10), in: Circle())
                 }
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 20))
+                .frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel("返回上一页")
             }
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(session.scope.navigationTitle)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.headline.weight(.bold))
                     .foregroundColor(PPTheme.textPrimary)
                 HStack(spacing: 6) {
                     Text(session.progressText)
-                        .font(.caption2.monospacedDigit())
+                        .font(.caption.monospacedDigit().weight(.medium))
                         .foregroundColor(PPTheme.textSecondary)
-                    Text("· 本组 \(session.sprintStepCount % session.sprintGoal)/\(session.sprintGoal)")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundColor(PPTheme.frostBlue)
+                        .numericRollTransition()
+                    Text("· 本轮 \(session.sprintStepCount % session.sprintGoal)/\(session.sprintGoal)")
+                        .font(.caption.monospacedDigit().weight(.medium))
+                        .foregroundColor(PPTheme.accentBlue)
+                        .numericRollTransition()
                 }
             }
             .accessibilityElement(children: .combine)
@@ -197,58 +221,56 @@ struct SwipeDeckView: View {
             Spacer()
 
             Button {
-                session.isXRayEnabled.toggle()
+                withAnimation(PPTheme.springSnappy) {
+                    session.isXRayEnabled.toggle()
+                }
                 HapticEngine.shared.thresholdTick()
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "viewfinder")
-                        .font(.caption.weight(.medium))
-                    Text("信息")
-                        .font(.caption.weight(.medium))
+                HStack(spacing: 4) {
+                    Image(systemName: session.isXRayEnabled ? "info.circle.fill" : "info.circle")
+                        .font(.caption.weight(.semibold))
+                        .symbolReplaceTransition()
+                    Text("详情")
+                        .font(.caption.weight(.semibold))
                 }
-                .foregroundColor(session.isXRayEnabled ? Color(red: 0.05, green: 0.07, blue: 0.10) : PPTheme.textSecondary)
-                .padding(.horizontal, 13)
-                .frame(minHeight: 38)
-                .background {
-                    if session.isXRayEnabled {
-                        Capsule().fill(PPTheme.iceSilver)
-                    } else {
-                        Capsule().fill(.ultraThinMaterial)
-                    }
-                }
-                .overlay(
-                    Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
+                .foregroundColor(session.isXRayEnabled ? .white : PPTheme.accentBlue)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 34)
+                .background(
+                    session.isXRayEnabled ? PPTheme.accentBlue : PPTheme.accentBlue.opacity(0.12),
+                    in: Capsule()
                 )
             }
+            .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 17))
             .frame(minWidth: 44, minHeight: 44)
             .accessibilityIdentifier("deck_xray_btn")
-            .accessibilityLabel(session.isXRayEnabled ? "隐藏照片详情信息条" : "显示照片详情信息条")
+            .accessibilityLabel(session.isXRayEnabled ? "隐藏照片详情" : "显示照片详情")
 
             Button {
                 guard transitioningAssetID == nil else { return }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+                withAnimation(PPTheme.springSmooth) {
                     dragOffset = .zero
                     session.undoLastStep()
                 }
             } label: {
                 Image(systemName: "arrow.uturn.backward")
-                    .font(.callout.weight(.medium))
-                    .foregroundColor((ledger.undoStack.isEmpty || transitioningAssetID != nil) ? PPTheme.textMuted.opacity(0.45) : PPTheme.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.18, interactive: true)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor((ledger.undoStack.isEmpty || transitioningAssetID != nil) ? PPTheme.textMuted : PPTheme.accentBlue)
+                    .frame(width: 38, height: 38)
+                    .background(Color.primary.opacity(0.06), in: Circle())
             }
+            .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 19))
+            .frame(minWidth: 44, minHeight: 44)
             .disabled(ledger.undoStack.isEmpty || transitioningAssetID != nil)
             .accessibilityIdentifier("deck_undo_btn")
-            .accessibilityLabel("撤回上一张审阅操作")
+            .accessibilityLabel("撤回上一步")
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
     }
 
-    // MARK: - 四向拖拽手势判定（含防连跳资产 ID 互斥锁）
+    // MARK: - 120Hz 速度感知弹簧滑卡手势（支持轻快甩动 + 按钮同向飞出）
 
     private var cardDragGesture: some Gesture {
-        DragGesture(minimumDistance: 10)
+        DragGesture(minimumDistance: 8)
             .onChanged { value in
                 guard transitioningAssetID == nil, cardZoomScale <= 1.05 else { return }
                 dragOffset = value.translation
@@ -262,108 +284,139 @@ struct SwipeDeckView: View {
                 }
             }
             .onEnded { value in
-                guard transitioningAssetID == nil, let activeID = session.currentStub?.id else { return }
+                guard transitioningAssetID == nil, session.currentStub != nil else { return }
                 hasTriggeredThresholdTick = false
                 let dx = value.translation.width
                 let dy = value.translation.height
+                let predX = value.predictedEndTranslation.width
+                let predY = value.predictedEndTranslation.height
 
-                if dx > horizontalSwipeThreshold {
-                    transitioningAssetID = activeID
-                    withAnimation(.easeOut(duration: 0.16)) {
-                        dragOffset = CGSize(width: 460, height: dy * 0.5)
-                    }
-                    commitAndResetOffset(expectedAssetID: activeID) {
-                        session.decideKeepCurrent()
-                    }
-                } else if dx < -horizontalSwipeThreshold {
-                    transitioningAssetID = activeID
-                    withAnimation(.easeOut(duration: 0.16)) {
-                        dragOffset = CGSize(width: -460, height: dy * 0.5)
-                    }
-                    commitAndResetOffset(expectedAssetID: activeID) {
-                        session.decideStageTrashCurrent()
-                    }
-                } else if dy > verticalSwipeThreshold && abs(dx) < horizontalSwipeThreshold {
-                    transitioningAssetID = activeID
-                    withAnimation(.easeOut(duration: 0.16)) {
-                        dragOffset = CGSize(width: dx * 0.3, height: 520)
-                    }
-                    commitAndResetOffset(expectedAssetID: activeID) {
-                        session.decideFreezeIceboxCurrent()
-                    }
-                } else if dy < -verticalSwipeThreshold && abs(dx) < horizontalSwipeThreshold {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
+                let isRightSwipe = dx > horizontalSwipeThreshold || (dx > 45 && predX > 165)
+                let isLeftSwipe = dx < -horizontalSwipeThreshold || (dx < -45 && predX < -165)
+                let isDownSwipe = (dy > verticalSwipeThreshold || (dy > 50 && predY > 180)) && abs(dx) < horizontalSwipeThreshold
+                let isUpSwipe = (dy < -verticalSwipeThreshold || (dy < -50 && predY < -180)) && abs(dx) < horizontalSwipeThreshold
+
+                if isRightSwipe {
+                    animateThrowAndCommit(.keepRight, initialY: dy)
+                } else if isLeftSwipe {
+                    animateThrowAndCommit(.trashLeft, initialY: dy)
+                } else if isDownSwipe {
+                    animateThrowAndCommit(.pendingDown, initialX: dx)
+                } else if isUpSwipe {
+                    withAnimation(PPTheme.springSmooth) {
                         dragOffset = .zero
                     }
                     Task {
                         await session.toggleFavoriteOnCurrent()
                     }
                 } else {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
+                    withAnimation(PPTheme.springSmooth) {
                         dragOffset = .zero
                     }
                 }
             }
     }
 
-    private func commitAndResetOffset(expectedAssetID: String, _ action: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            dragOffset = .zero
-            if session.currentStub?.id == expectedAssetID {
-                action()
+    private func animateThrowAndCommit(_ direction: CardThrowDirection, initialX: CGFloat = 0, initialY: CGFloat = 0) {
+        guard transitioningAssetID == nil, let activeID = session.currentStub?.id else { return }
+        transitioningAssetID = activeID
+
+        let targetOffset: CGSize
+        switch direction {
+        case .keepRight:
+            targetOffset = CGSize(width: 480, height: initialY * 0.4)
+        case .trashLeft:
+            targetOffset = CGSize(width: -480, height: initialY * 0.4)
+        case .pendingDown:
+            targetOffset = CGSize(width: initialX * 0.25, height: 560)
+        }
+
+        if reduceMotion {
+            commitDirectionAction(direction, expectedAssetID: activeID)
+            transitioningAssetID = nil
+            return
+        }
+
+        withAnimation(PPTheme.cardThrowSpring) {
+            dragOffset = targetOffset
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) {
+                dragOffset = .zero
             }
+            commitDirectionAction(direction, expectedAssetID: activeID)
             transitioningAssetID = nil
         }
     }
 
-    // MARK: - 手势方向雾面玻璃印章
+    private func commitDirectionAction(_ direction: CardThrowDirection, expectedAssetID: String) {
+        guard session.currentStub?.id == expectedAssetID else { return }
+        switch direction {
+        case .keepRight:
+            session.decideKeepCurrent()
+        case .trashLeft:
+            session.decideStageTrashCurrent()
+        case .pendingDown:
+            session.decideFreezeIceboxCurrent()
+        }
+    }
+
+    // MARK: - 手势方向直观印章
 
     @ViewBuilder
     private var gestureIntentStamp: some View {
         let dx = dragOffset.width
         let dy = dragOffset.height
 
-        if dx > 40 {
-            IntentBadgeView(text: "保留", icon: "checkmark", color: PPTheme.keepMint)
-                .opacity(min(1.0, Double((dx - 30) / 75.0)))
-        } else if dx < -40 {
-            IntentBadgeView(text: "移入暂存箱", icon: "archivebox", color: PPTheme.trashRose)
-                .opacity(min(1.0, Double((-dx - 30) / 75.0)))
-        } else if dy > 45 {
-            IntentBadgeView(text: "冰封 \(Int(permissions.iceboxCooldownHours))h", icon: "snowflake", color: PPTheme.frostBlue)
-                .opacity(min(1.0, Double((dy - 35) / 80.0)))
-        } else if dy < -45 {
-            IntentBadgeView(text: "切换收藏", icon: "heart.fill", color: PPTheme.iceSilver)
-                .opacity(min(1.0, Double((-dy - 35) / 80.0)))
+        if dx > 38 {
+            IntentBadgeView(text: "保留", icon: "checkmark.circle.fill", color: PPTheme.keepGreen)
+                .opacity(min(1.0, Double((dx - 28) / 70.0)))
+                .scaleEffect(0.92 + 0.08 * min(1.0, (dx - 28) / 70.0))
+        } else if dx < -38 {
+            IntentBadgeView(text: "放入待删", icon: "trash.fill", color: PPTheme.deleteRed)
+                .opacity(min(1.0, Double((-dx - 28) / 70.0)))
+                .scaleEffect(0.92 + 0.08 * min(1.0, (-dx - 28) / 70.0))
+        } else if dy > 42 {
+            IntentBadgeView(text: "先放待定", icon: "clock.fill", color: PPTheme.pendingIndigo)
+                .opacity(min(1.0, Double((dy - 32) / 75.0)))
+                .scaleEffect(0.92 + 0.08 * min(1.0, (dy - 32) / 75.0))
+        } else if dy < -42 {
+            IntentBadgeView(text: "切换收藏", icon: "heart.fill", color: PPTheme.deleteRed)
+                .opacity(min(1.0, Double((-dy - 32) / 75.0)))
+                .scaleEffect(0.92 + 0.08 * min(1.0, (-dy - 32) / 75.0))
         }
     }
 
-    // MARK: - 同刻连拍比选雾面胶囊
+    // MARK: - 相似连拍对比悬浮胶囊
 
     private func momentArenaPromptPill(cluster: MomentCluster) -> some View {
         Button {
             session.openMomentArena()
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "square.split.1x2")
-                    .font(.caption.weight(.medium))
-                    .foregroundColor(PPTheme.frostBlue)
-                Text("同刻连拍 \(cluster.count) 张  ·  双图同步放大对比")
-                    .font(.caption.weight(.medium))
+                Image(systemName: "rectangle.split.1x2.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(PPTheme.accentBlue)
+                Text("发现连拍 \(cluster.count) 张 · 点此上下放大对比")
+                    .font(.caption.weight(.semibold))
                     .foregroundColor(PPTheme.textPrimary)
                 Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.medium))
+                    .font(.caption2.weight(.bold))
                     .foregroundColor(PPTheme.textSecondary)
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.24, interactive: true)
+            .frame(minHeight: 42)
+            .floatingLiquidGlass(cornerRadius: 21, interactive: true)
         }
+        .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 21))
         .accessibilityIdentifier("deck_arena_pill")
-        .accessibilityLabel("检测到同刻连拍 \(cluster.count) 张，点击进入双图同步放大对比")
+        .accessibilityLabel("发现连拍 \(cluster.count) 张，点击进入上下大图同步对比")
     }
 
-    // MARK: - 底部一体化悬浮雾面玻璃操作坞（iOS 26 原生 GlassEffectContainer 光学融合）
+    // MARK: - 底部悬浮液态玻璃操作栏（点击同样享有丝滑飞出动画）
 
     @ViewBuilder
     private var bottomFloatingGlassDock: some View {
@@ -379,38 +432,36 @@ struct SwipeDeckView: View {
     }
 
     private var dockButtonsRow: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             GlassDockButton(
-                title: "待删",
+                title: "删除",
                 hint: "左滑",
                 icon: "trash",
-                tint: PPTheme.trashRose,
+                tint: PPTheme.deleteRed,
                 identifier: "dock_trash_btn",
-                accessibilityTitle: "移入暂存箱待删"
+                accessibilityTitle: "放入待删清单"
             ) {
-                guard transitioningAssetID == nil else { return }
-                session.decideStageTrashCurrent()
+                animateThrowAndCommit(.trashLeft)
             }
 
             GlassDockButton(
-                title: "冰盒",
+                title: "待定",
                 hint: "下滑",
-                icon: "snowflake",
-                tint: PPTheme.frostBlue,
+                icon: "clock",
+                tint: PPTheme.pendingIndigo,
                 identifier: "dock_icebox_btn",
-                accessibilityTitle: "暂存犹豫冰盒沉淀"
+                accessibilityTitle: "先放进待定区稍后再看"
             ) {
-                guard transitioningAssetID == nil else { return }
-                session.decideFreezeIceboxCurrent()
+                animateThrowAndCommit(.pendingDown)
             }
 
             GlassDockButton(
-                title: session.currentStub?.isFavorite == true ? "已藏" : "收藏",
+                title: session.currentStub?.isFavorite == true ? "已收藏" : "收藏",
                 hint: "上滑",
                 icon: session.currentStub?.isFavorite == true ? "heart.fill" : "heart",
-                tint: session.currentStub?.isFavorite == true ? PPTheme.trashRose : PPTheme.textSecondary,
+                tint: session.currentStub?.isFavorite == true ? PPTheme.deleteRed : PPTheme.textSecondary,
                 identifier: "dock_fav_btn",
-                accessibilityTitle: session.currentStub?.isFavorite == true ? "取消系统相册收藏" : "加入系统相册收藏"
+                accessibilityTitle: session.currentStub?.isFavorite == true ? "取消相册收藏" : "加入相册收藏"
             ) {
                 guard transitioningAssetID == nil else { return }
                 Task { await session.toggleFavoriteOnCurrent() }
@@ -420,100 +471,114 @@ struct SwipeDeckView: View {
                 title: "保留",
                 hint: "右滑",
                 icon: "checkmark",
-                tint: PPTheme.keepMint,
+                tint: PPTheme.accentBlue,
                 isPrimary: true,
                 identifier: "dock_keep_btn",
-                accessibilityTitle: "确认保留当前照片"
+                accessibilityTitle: "保留这张照片"
             ) {
-                guard transitioningAssetID == nil else { return }
-                session.decideKeepCurrent()
+                animateThrowAndCommit(.keepRight)
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .frostedGlassCard(cornerRadius: 26, rimOpacity: 0.24)
+        .floatingLiquidGlass(cornerRadius: 26)
     }
 
-    // MARK: - 审阅完成视图
+    // MARK: - 挑选完成页
 
     private var emptyOrCompletedStateView: some View {
         VStack(spacing: 18) {
             Spacer()
-            Image(systemName: "checkmark.circle")
-                .font(.largeTitle.weight(.light))
-                .foregroundColor(PPTheme.iceSilver)
-                .accessibilityHidden(true)
+            ZStack {
+                Circle()
+                    .fill(PPTheme.keepGreen.opacity(0.14))
+                    .frame(width: 78, height: 78)
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.largeTitle)
+                    .foregroundColor(PPTheme.keepGreen)
+            }
+            .accessibilityHidden(true)
 
-            Text("当前列表已全部审阅完毕")
-                .font(.title3.weight(.semibold))
+            Text("这一组照片已全部挑完")
+                .font(.title3.weight(.bold))
                 .foregroundColor(PPTheme.textPrimary)
 
-            Text("所有淘汰照片均安全存放在暂存箱中，你可前往核对并释放存储空间。")
-                .font(.footnote)
+            Text("挑出来不要的照片都在“待删”清单里，确认无误后再统一删除腾出空间。")
+                .font(.subheadline)
                 .foregroundColor(PPTheme.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 38)
+                .padding(.horizontal, 36)
 
             HStack(spacing: 12) {
                 if ledger.stagedTrash.count > 0 {
                     Button {
                         onJumpToTrash()
                     } label: {
-                        Text("前往暂存箱 (\(ledger.stagedTrash.count))")
+                        Text("去待删清单确认 (\(ledger.stagedTrash.count))")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                            .foregroundColor(.white)
                             .padding(.horizontal, 20)
                             .frame(minHeight: 46)
-                            .background(PPTheme.iceSilver, in: Capsule())
+                            .background(PPTheme.accentBlue, in: Capsule())
                     }
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 23))
                 }
 
                 if !isEmbeddedInTab {
                     Button {
                         dismiss()
                     } label: {
-                        Text("返回总览")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundColor(PPTheme.textPrimary)
+                        Text("返回首页")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(PPTheme.accentBlue)
                             .padding(.horizontal, 20)
                             .frame(minHeight: 46)
-                            .frostedGlassCard(cornerRadius: 23, rimOpacity: 0.20, interactive: true)
+                            .background(PPTheme.accentBlue.opacity(0.12), in: Capsule())
                     }
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 23))
                 } else {
                     Button {
-                        session.rebuildQueue()
+                        withAnimation(PPTheme.springSmooth) {
+                            session.rebuildQueue()
+                        }
                     } label: {
-                        Text("刷新列表")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundColor(PPTheme.textPrimary)
+                        Text("刷新照片")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(PPTheme.accentBlue)
                             .padding(.horizontal, 20)
                             .frame(minHeight: 46)
-                            .frostedGlassCard(cornerRadius: 23, rimOpacity: 0.20, interactive: true)
+                            .background(PPTheme.accentBlue.opacity(0.12), in: Capsule())
                     }
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 23))
                 }
             }
             Spacer()
         }
     }
 
-    // MARK: - 30 张阶段小结弹窗
+    // MARK: - 满 30 张阶段小结弹窗
 
     private var sprintMilestoneSheet: some View {
         ZStack {
             NordicCanvasBackground()
 
             VStack(spacing: 20) {
-                Image(systemName: "sparkles")
-                    .font(.largeTitle.weight(.light))
-                    .foregroundColor(PPTheme.iceSilver)
-                    .padding(.top, 22)
-                    .accessibilityHidden(true)
+                ZStack {
+                    Circle()
+                        .fill(PPTheme.accentBlue.opacity(0.12))
+                        .frame(width: 72, height: 72)
+                    Image(systemName: "sparkles")
+                        .font(.title)
+                        .foregroundColor(PPTheme.accentBlue)
+                }
+                .padding(.top, 24)
+                .accessibilityHidden(true)
 
-                Text("已完成一组 30 张审阅")
-                    .font(.title3.weight(.semibold))
+                Text("已挑完一组 30 张照片")
+                    .font(.title3.weight(.bold))
                     .foregroundColor(PPTheme.textPrimary)
 
-                Text("本轮累计审阅 \(session.sprintStepCount) 张，暂存箱当前共 \(ledger.stagedTrash.count) 张待清理（预计可释放 **\(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))**）。")
+                Text("本轮累计看了 \(session.sprintStepCount) 张，待删清单里共有 \(ledger.stagedTrash.count) 张照片（预计可腾出 **\(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))**）。")
                     .font(.subheadline)
                     .foregroundColor(PPTheme.textSecondary)
                     .multilineTextAlignment(.center)
@@ -523,24 +588,26 @@ struct SwipeDeckView: View {
                     Button {
                         session.showSprintMilestone = false
                     } label: {
-                        Text("继续下一组 30 张")
-                            .font(.headline)
-                            .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                        Text("继续挑下一组 30 张")
+                            .font(.body.weight(.semibold))
+                            .foregroundColor(.white)
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .background(PPTheme.accentBlue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 16))
 
                     if ledger.stagedTrash.count > 0 {
                         Button {
                             session.showSprintMilestone = false
                             onJumpToTrash()
                         } label: {
-                            Text("去暂存箱核对并清理")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundColor(PPTheme.textPrimary)
+                            Text("先去待删清单清理空间")
+                                .font(.body.weight(.semibold))
+                                .foregroundColor(PPTheme.accentBlue)
                                 .frame(maxWidth: .infinity, minHeight: 50)
-                                .frostedGlassCard(cornerRadius: 15, rimOpacity: 0.20, interactive: true)
+                                .background(PPTheme.accentBlue.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
+                        .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 16))
                     }
                 }
                 .padding(.horizontal, 24)
@@ -558,18 +625,19 @@ private struct IntentBadgeView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
-                .font(.callout.weight(.semibold))
+                .font(.body.weight(.bold))
             Text(text)
-                .font(.headline.weight(.semibold))
+                .font(.headline.weight(.bold))
         }
-        .foregroundColor(color)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 11)
-        .photoOverlayFrost(cornerRadius: 24, rimOpacity: 0.28)
+        .foregroundColor(.white)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 12)
+        .background(color.opacity(0.92), in: Capsule())
         .overlay(
             Capsule()
-                .strokeBorder(color.opacity(0.75), lineWidth: 1.2)
+                .strokeBorder(Color.white.opacity(0.35), lineWidth: 1.0)
         )
+        .shadow(color: color.opacity(0.35), radius: 12, y: 5)
         .accessibilityHidden(true)
     }
 }
@@ -588,32 +656,30 @@ private struct GlassDockButton: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: icon)
-                    .font(.body.weight(isPrimary ? .semibold : .medium))
-                    .foregroundColor(tint)
+                    .font(.body.weight(.semibold))
+                    .foregroundColor(isPrimary ? .white : tint)
                     .frame(height: 22)
+                    .symbolReplaceTransition()
 
                 Text(title)
-                    .font(.caption.weight(isPrimary ? .semibold : .medium))
-                    .foregroundColor(PPTheme.textPrimary)
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(isPrimary ? .white : PPTheme.textPrimary)
 
                 Text(hint)
                     .font(.caption2)
-                    .foregroundColor(PPTheme.textMuted)
+                    .foregroundColor(isPrimary ? .white.opacity(0.82) : PPTheme.textSecondary)
             }
             .frame(maxWidth: .infinity, minHeight: 54)
-            .padding(.vertical, 5)
+            .padding(.vertical, 4)
             .background {
                 if isPrimary {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(tint.opacity(0.14))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(tint.opacity(0.32), lineWidth: 0.6)
-                        )
+                        .fill(tint)
+                        .shadow(color: tint.opacity(0.28), radius: 8, y: 3)
                 }
             }
-            .contentShape(Rectangle())
         }
+        .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 18))
         .accessibilityIdentifier(identifier)
         .accessibilityLabel("\(accessibilityTitle)（也可\(hint)操作）")
     }

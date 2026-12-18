@@ -6,6 +6,7 @@ import UIKit
 enum MainTab: Hashable {
     case dashboard
     case quickSwipe
+    case miniGames
     case icebox
     case trashVault
 }
@@ -21,15 +22,19 @@ struct RootTabView: View {
         ZStack {
             if library.hasReadAccess {
                 authorizedTabContainer
+                    .transition(.opacity)
             } else {
                 PermissionOnboardingView(library: library, permissions: permissions)
+                    .transition(.opacity)
             }
 
             if permissions.isAppLocked && library.hasReadAccess {
                 BiometricLockShieldView(permissions: permissions)
-                    .transition(.opacity)
+                    .transition(.opacity.combined(with: .scale(scale: 1.02)))
             }
         }
+        .animation(PPTheme.springSmooth, value: library.hasReadAccess)
+        .animation(PPTheme.springSmooth, value: permissions.isAppLocked)
     }
 
     private var authorizedTabContainer: some View {
@@ -41,7 +46,7 @@ struct RootTabView: View {
                 selectedTab: $selectedTab
             )
             .tabItem {
-                Label("总览", systemImage: "square.grid.2x2")
+                Label("首页", systemImage: "square.grid.2x2.fill")
             }
             .tag(MainTab.dashboard)
 
@@ -52,72 +57,83 @@ struct RootTabView: View {
                     ledger: ledger,
                     permissions: permissions,
                     isEmbeddedInTab: true,
-                    onJumpToTrash: { selectedTab = .trashVault }
+                    onJumpToTrash: {
+                        withAnimation(PPTheme.springSmooth) {
+                            selectedTab = .trashVault
+                        }
+                    }
                 )
             }
             .tabItem {
-                Label("逐帧审", systemImage: "square.on.square")
+                Label("挑照片", systemImage: "photo.stack")
             }
             .tag(MainTab.quickSwipe)
 
+            MiniGamesHubView(library: library, ledger: ledger)
+                .tabItem {
+                    Label("趣味玩", systemImage: "gamecontroller.fill")
+                }
+                .tag(MainTab.miniGames)
+
             IceboxView(library: library, ledger: ledger, permissions: permissions)
                 .tabItem {
-                    Label("冰盒", systemImage: "snowflake")
+                    Label("待定", systemImage: "clock")
                 }
                 .badge(ledger.unlockedIceboxEntries().count)
                 .tag(MainTab.icebox)
 
             TrashVaultView(library: library, ledger: ledger)
                 .tabItem {
-                    Label("暂存箱", systemImage: "archivebox")
+                    Label("待删", systemImage: "trash")
                 }
                 .badge(ledger.stagedTrash.count)
                 .tag(MainTab.trashVault)
         }
-        .tint(PPTheme.iceSilver)
+        .tint(PPTheme.accentBlue)
     }
 }
 
-/// 面容 ID / 锁屏密码隐私遮罩（切回前台时保护私密相册与暂存箱）
+/// 面容 ID / 锁屏密码隐私遮罩（App Store 纯净毛玻璃风格）
 private struct BiometricLockShieldView: View {
     @ObservedObject var permissions: DevicePermissionManager
 
     var body: some View {
         ZStack {
-            NordicCanvasBackground()
+            Rectangle()
+                .fill(.regularMaterial)
+                .ignoresSafeArea()
 
             VStack(spacing: 22) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(PPTheme.frostBlue.opacity(0.08))
-                        .frame(width: 88, height: 88)
-                        .frostedGlassCard(cornerRadius: 26, rimOpacity: 0.28)
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(PPTheme.accentBlue.opacity(0.12))
+                        .frame(width: 84, height: 84)
 
-                    Image(systemName: permissions.biometricType == .faceID ? "faceid" : "lock.shield")
+                    Image(systemName: permissions.biometricType == .faceID ? "faceid" : "lock.fill")
                         .font(.largeTitle)
-                        .foregroundStyle(PPTheme.iceSilver)
+                        .foregroundStyle(PPTheme.accentBlue)
                 }
 
                 VStack(spacing: 8) {
-                    Text("留帧已锁定")
-                        .font(.title3.weight(.semibold))
+                    Text("已开启隐私保护")
+                        .font(.title3.weight(.bold))
                         .foregroundColor(PPTheme.textPrimary)
-                    Text("请验证\(permissions.biometricDisplayName)以继续浏览相册")
-                        .font(.footnote)
+                    Text("请验证\(permissions.biometricDisplayName)继续查看相册")
+                        .font(.subheadline)
                         .foregroundColor(PPTheme.textSecondary)
                 }
 
                 Button {
                     Task { await permissions.unlockAppIfNeeded() }
                 } label: {
-                    Text("验证解锁")
+                    Text("点击验证解锁")
                         .font(.body.weight(.semibold))
-                        .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                        .foregroundColor(.white)
                         .padding(.horizontal, 36)
-                        .frame(minHeight: 48)
-                        .background(PPTheme.iceSilver, in: Capsule())
+                        .frame(minHeight: 50)
+                        .background(PPTheme.accentBlue, in: Capsule())
                 }
-                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 24))
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 25))
                 .accessibilityIdentifier("biometric_unlock_btn")
                 .accessibilityLabel("使用\(permissions.biometricDisplayName)解锁应用")
             }
@@ -126,14 +142,14 @@ private struct BiometricLockShieldView: View {
     }
 }
 
-/// 首次启动与手机系统权限授权控制台（v1.2 清冷雾面玻璃版：一眼看清并一键获取全部手机权限，支持滚动与底部固定安全区）
+/// 首次启动与手机权限开启引导页（纯正 App Store 干净通透配色 + 直白文案）
 private struct PermissionOnboardingView: View {
     @ObservedObject var library: PhotoLibraryService
     @ObservedObject var permissions: DevicePermissionManager
 
     private var appVersionBadge: String {
-        let ver = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.2.0"
-        return "v\(ver) · 纯本地离线引擎"
+        let ver = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.3.0"
+        return "v\(ver) · 本地照片整理助手"
     }
 
     private var isDeniedOrRestricted: Bool {
@@ -147,10 +163,11 @@ private struct PermissionOnboardingView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 22) {
                     headerSection
-                        .padding(.top, 18)
+                        .padding(.top, 20)
 
                     if let diag = library.authorizationDiagnosticMessage {
                         diagnosticBanner(message: diag)
+                            .transition(.move(edge: .top).combined(with: .opacity))
                     }
 
                     permissionsConsoleCard
@@ -158,7 +175,8 @@ private struct PermissionOnboardingView: View {
                     corePledgeCard
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 20)
+                .padding(.bottom, 24)
+                .animation(PPTheme.springSmooth, value: library.authorizationDiagnosticMessage)
             }
             .safeAreaInset(edge: .bottom) {
                 bottomActionDock
@@ -166,53 +184,51 @@ private struct PermissionOnboardingView: View {
         }
     }
 
-    // MARK: - 顶部品牌与版本标识
-
     private var headerSection: some View {
         VStack(spacing: 12) {
-            HStack {
-                Text(appVersionBadge)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundColor(PPTheme.frostBlue)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(PPTheme.frostBlue.opacity(0.12), in: Capsule())
-                    .overlay(Capsule().strokeBorder(PPTheme.frostBlue.opacity(0.28), lineWidth: 0.6))
-            }
+            Text(appVersionBadge)
+                .font(.caption.weight(.semibold))
+                .foregroundColor(PPTheme.accentBlue)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(PPTheme.accentBlue.opacity(0.10), in: Capsule())
 
             ZStack {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(PPTheme.frostBlue.opacity(0.08))
-                    .frame(width: 78, height: 78)
-                    .frostedGlassCard(cornerRadius: 26, rimOpacity: 0.28)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [PPTheme.accentBlue, Color(red: 0.22, green: 0.68, blue: 1.0)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 76, height: 76)
+                    .shadow(color: PPTheme.accentBlue.opacity(0.28), radius: 14, y: 6)
 
-                Image(systemName: "camera.aperture")
-                    .font(.largeTitle.weight(.light))
-                    .foregroundStyle(PPTheme.iceSilver)
+                Image(systemName: "photo.stack.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(.white)
             }
             .accessibilityHidden(true)
 
             VStack(spacing: 6) {
-                Text("留帧 PurePick")
-                    .font(.title2.weight(.semibold))
-                    .tracking(0.8)
+                Text("留帧")
+                    .font(.largeTitle.weight(.bold))
                     .foregroundColor(PPTheme.textPrimary)
 
-                Text("不盲目归类群删 · 每一张去留皆由你亲眼定夺")
-                    .font(.footnote)
+                Text("不自动乱删照片 · 每一张留还是删都由你决定")
+                    .font(.subheadline)
                     .foregroundColor(PPTheme.textSecondary)
                     .multilineTextAlignment(.center)
             }
         }
     }
 
-    // MARK: - 诊断反馈横幅（若系统拦截或未授权，明确告知原因）
-
     private func diagnosticBanner(message: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "exclamationmark.shield.fill")
+            Image(systemName: "exclamationmark.circle.fill")
                 .font(.body)
-                .foregroundColor(PPTheme.trashRose)
+                .foregroundColor(PPTheme.deleteRed)
                 .padding(.top, 1)
 
             Text(message)
@@ -222,52 +238,50 @@ private struct PermissionOnboardingView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(PPTheme.trashRose.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(PPTheme.deleteRed.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(PPTheme.trashRose.opacity(0.38), lineWidth: 0.8)
+                .strokeBorder(PPTheme.deleteRed.opacity(0.25), lineWidth: 0.8)
         )
         .accessibilityIdentifier("onboarding_diagnostic_banner")
     }
 
-    // MARK: - 手机系统权限管理卡片（直达相册、通知与面容锁授权）
-
     private var permissionsConsoleCard: some View {
-        VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label("手机权限授权管理", systemImage: "checkmark.shield")
-                    .font(.subheadline.weight(.semibold))
+                Label("手机权限开启", systemImage: "checkmark.shield.fill")
+                    .font(.headline)
                     .foregroundColor(PPTheme.textPrimary)
                 Spacer()
-                Text("零联网 · 仅本地调用")
-                    .font(.caption2)
-                    .foregroundColor(PPTheme.textMuted)
+                Text("不联网 · 仅本机使用")
+                    .font(.caption)
+                    .foregroundColor(PPTheme.textSecondary)
             }
 
-            // 1. 相册读写管理权限（核心必选）
+            // 1. 相册访问权限
             HStack(spacing: 12) {
-                Image(systemName: "photo.on.rectangle.angled")
-                    .font(.body.weight(.medium))
-                    .foregroundColor(PPTheme.iceSilver)
-                    .frame(width: 26)
+                Image(systemName: "photo.on.rectangle")
+                    .font(.title3)
+                    .foregroundColor(PPTheme.accentBlue)
+                    .frame(width: 28)
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text("本地相册管理")
+                        Text("手机相册权限")
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(PPTheme.textPrimary)
                         Text(library.permissionStatusTitle)
                             .font(.caption2.weight(.semibold))
-                            .foregroundColor(isDeniedOrRestricted ? PPTheme.trashRose : PPTheme.frostBlue)
+                            .foregroundColor(isDeniedOrRestricted ? PPTheme.deleteRed : PPTheme.accentBlue)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
                             .background(
-                                (isDeniedOrRestricted ? PPTheme.trashRose : PPTheme.frostBlue).opacity(0.15),
+                                (isDeniedOrRestricted ? PPTheme.deleteRed : PPTheme.accentBlue).opacity(0.12),
                                 in: Capsule()
                             )
                     }
-                    Text("必选 · 用于离线读取原图、收藏与移入最近删除")
-                        .font(.caption2)
+                    Text("必选 · 读取相册照片、收藏与清理删除")
+                        .font(.caption)
                         .foregroundColor(PPTheme.textSecondary)
                 }
 
@@ -280,33 +294,33 @@ private struct PermissionOnboardingView: View {
                         Task { await library.requestAuthorization() }
                     }
                 } label: {
-                    Text(isDeniedOrRestricted ? "去设置" : (library.isRequestingAuthorization ? "请求中" : "获取权限"))
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .background(PPTheme.iceSilver, in: Capsule())
+                    Text(isDeniedOrRestricted ? "去设置" : (library.isRequestingAuthorization ? "请求中" : "获取"))
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 34)
+                        .background(PPTheme.accentBlue, in: Capsule())
                 }
-                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 18))
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 17))
                 .disabled(library.isRequestingAuthorization)
                 .accessibilityIdentifier("onboarding_photo_row_btn")
             }
 
-            Divider().background(Color.white.opacity(0.10))
+            Divider()
 
-            // 2. 本地通知权限（冰盒到期提醒，可选）
+            // 2. 待定到期提醒通知
             HStack(spacing: 12) {
-                Image(systemName: "bell.badge")
-                    .font(.body.weight(.medium))
-                    .foregroundColor(PPTheme.frostBlue)
-                    .frame(width: 26)
+                Image(systemName: "bell.badge.fill")
+                    .font(.title3)
+                    .foregroundColor(PPTheme.warmOrange)
+                    .frame(width: 28)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("冰盒到期通知")
-                        .font(.subheadline.weight(.medium))
+                    Text("待定到期提醒")
+                        .font(.subheadline.weight(.semibold))
                         .foregroundColor(PPTheme.textPrimary)
-                    Text("可选 · 纠结照片完成沉淀时发送本地提醒")
-                        .font(.caption2)
+                    Text("可选 · 放进“待定”的照片满一天提醒你再看")
+                        .font(.caption)
                         .foregroundColor(PPTheme.textSecondary)
                 }
 
@@ -316,12 +330,12 @@ private struct PermissionOnboardingView: View {
                     Button("去开启") {
                         permissions.openSystemAppSettings()
                     }
-                    .font(.caption.weight(.medium))
-                    .foregroundColor(PPTheme.frostBlue)
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(PPTheme.accentBlue)
                     .padding(.horizontal, 12)
-                    .frame(minHeight: 36)
-                    .background(PPTheme.frostBlue.opacity(0.14), in: Capsule())
-                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 18))
+                    .frame(minHeight: 34)
+                    .background(PPTheme.accentBlue.opacity(0.12), in: Capsule())
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 17))
                 } else {
                     Button {
                         HapticEngine.shared.thresholdTick()
@@ -332,38 +346,36 @@ private struct PermissionOnboardingView: View {
                             )
                         }
                     } label: {
-                        Text(permissions.isIceboxReminderEnabled ? "已开启 ✓" : "授权开启")
-                            .font(.caption.weight(.semibold))
-                            .foregroundColor(permissions.isIceboxReminderEnabled ? PPTheme.keepMint : PPTheme.textPrimary)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 36)
+                        Text(permissions.isIceboxReminderEnabled ? "已开启" : "开启")
+                            .font(.caption.weight(.bold))
+                            .foregroundColor(permissions.isIceboxReminderEnabled ? PPTheme.keepGreen : PPTheme.accentBlue)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 34)
                             .background(
-                                permissions.isIceboxReminderEnabled
-                                    ? PPTheme.keepMint.opacity(0.16)
-                                    : Color.white.opacity(0.10),
+                                (permissions.isIceboxReminderEnabled ? PPTheme.keepGreen : PPTheme.accentBlue).opacity(0.14),
                                 in: Capsule()
                             )
                     }
-                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 18))
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 17))
                     .accessibilityIdentifier("onboarding_notify_row_btn")
                 }
             }
 
-            Divider().background(Color.white.opacity(0.10))
+            Divider()
 
-            // 3. 面容 ID / 锁屏密码隐私保护（可选）
+            // 3. 面容 ID 隐私锁
             HStack(spacing: 12) {
-                Image(systemName: permissions.biometricType == .faceID ? "faceid" : "lock.shield")
-                    .font(.body.weight(.medium))
-                    .foregroundColor(PPTheme.keepMint)
-                    .frame(width: 26)
+                Image(systemName: permissions.biometricType == .faceID ? "faceid" : "lock.fill")
+                    .font(.title3)
+                    .foregroundColor(PPTheme.keepGreen)
+                    .frame(width: 28)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("\(permissions.biometricDisplayName)隐私锁")
-                        .font(.subheadline.weight(.medium))
+                    Text("\(permissions.biometricDisplayName)上锁")
+                        .font(.subheadline.weight(.semibold))
                         .foregroundColor(PPTheme.textPrimary)
-                    Text("可选 · 后台切回时自动遮罩保护私密相册")
-                        .font(.caption2)
+                    Text("可选 · 切回软件时验证本人身份保护隐私")
+                        .font(.caption)
                         .foregroundColor(PPTheme.textSecondary)
                 }
 
@@ -375,51 +387,48 @@ private struct PermissionOnboardingView: View {
                         _ = await permissions.toggleBiometricLock(to: !permissions.isBiometricLockEnabled)
                     }
                 } label: {
-                    Text(permissions.isBiometricLockEnabled ? "已开启 ✓" : "开启保护")
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(permissions.isBiometricLockEnabled ? PPTheme.keepMint : PPTheme.textPrimary)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
+                    Text(permissions.isBiometricLockEnabled ? "已开启" : "开启")
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(permissions.isBiometricLockEnabled ? PPTheme.keepGreen : PPTheme.accentBlue)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 34)
                         .background(
-                            permissions.isBiometricLockEnabled
-                                ? PPTheme.keepMint.opacity(0.16)
-                                : Color.white.opacity(0.10),
+                            (permissions.isBiometricLockEnabled ? PPTheme.keepGreen : PPTheme.accentBlue).opacity(0.14),
                             in: Capsule()
                         )
                 }
-                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 18))
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 17))
                 .accessibilityIdentifier("onboarding_biometric_row_btn")
             }
         }
         .padding(18)
-        .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.24)
+        .frostedGlassCard(cornerRadius: 20)
     }
-
-    // MARK: - 核心功能说明卡
 
     private var corePledgeCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             FeaturePledgeRow(
-                icon: "hand.tap",
-                title: "自主去留 · 双图联动验焦",
-                detail: "连拍照片支持上下同屏同步放大对比，绝不替你预勾选盲删任何一张照片。"
+                icon: "hand.draw.fill",
+                tint: PPTheme.accentBlue,
+                title: "右滑保留 · 左滑放待删",
+                detail: "一张张亲眼挑，支持连拍照片上下同步放大对比清晰度。"
             )
             FeaturePledgeRow(
-                icon: "snowflake",
-                title: "24 小时犹豫冰盒",
-                detail: "纠结照片下滑暂存冰盒，沉淀一天后再从容决定。"
+                icon: "clock.fill",
+                tint: PPTheme.pendingIndigo,
+                title: "拿不定主意先放“待定”",
+                detail: "纠结的照片下滑放进待定区，隔一天再看更容易做决定。"
             )
             FeaturePledgeRow(
-                icon: "archivebox",
-                title: "暂存复核 · 系统最近删除 30 天兜底",
-                detail: "待删照片先入暂存箱二次核对，确认清理后仍可在系统最近删除随时找回。"
+                icon: "checkmark.shield.fill",
+                tint: PPTheme.keepGreen,
+                title: "双重防误删保护",
+                detail: "要删的照片先集中在“待删清单”核对，确认删除后仍可在系统最近删除保留 30 天。"
             )
         }
         .padding(18)
-        .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.18)
+        .frostedGlassCard(cornerRadius: 20)
     }
-
-    // MARK: - 底部安全区固定主操作坞（高响应按压动画 + 系统设置直达兜底）
 
     private var bottomActionDock: some View {
         VStack(spacing: 10) {
@@ -430,12 +439,12 @@ private struct PermissionOnboardingView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "gearshape.fill")
-                        Text("打开 iPhone 系统设置开启相册权限")
+                        Text("打开系统设置开启相册权限")
                     }
                     .font(.body.weight(.semibold))
-                    .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                    .foregroundColor(.white)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(PPTheme.accentBlue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 16))
                 .accessibilityIdentifier("onboarding_open_settings_primary_btn")
@@ -448,17 +457,17 @@ private struct PermissionOnboardingView: View {
                     HStack(spacing: 10) {
                         if library.isRequestingAuthorization {
                             ProgressView()
-                                .tint(Color(red: 0.05, green: 0.07, blue: 0.10))
-                            Text("正在请求系统相册授权…")
+                                .tint(.white)
+                            Text("正在唤起相册授权（首次约需几秒）…")
                         } else {
-                            Image(systemName: "checkmark.shield.fill")
-                            Text("一键授权相册并开始整理")
+                            Text("授权相册并开始挑选")
                         }
                     }
                     .font(.body.weight(.semibold))
-                    .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                    .foregroundColor(.white)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(PPTheme.accentBlue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .shadow(color: PPTheme.accentBlue.opacity(0.26), radius: 12, y: 5)
                 }
                 .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 16))
                 .disabled(library.isRequestingAuthorization)
@@ -469,51 +478,42 @@ private struct PermissionOnboardingView: View {
                 HapticEngine.shared.thresholdTick()
                 permissions.openSystemAppSettings()
             } label: {
-                Text("未弹出系统授权框？点此直达 iPhone 系统设置手动开启 →")
+                Text("需要手动修改权限？打开 iPhone 系统设置 →")
                     .font(.caption)
                     .foregroundColor(PPTheme.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 10))
             .accessibilityIdentifier("onboarding_open_settings_fallback_btn")
         }
         .padding(.horizontal, 20)
-        .padding(.top, 10)
+        .padding(.top, 12)
         .padding(.bottom, 8)
-        .background(
-            LinearGradient(
-                colors: [
-                    PPTheme.canvasBottom.opacity(0.0),
-                    PPTheme.canvasBottom.opacity(0.92),
-                    PPTheme.canvasBottom
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        )
+        .background(.ultraThinMaterial)
     }
 }
 
 private struct FeaturePledgeRow: View {
     let icon: String
+    let tint: Color
     let title: String
     let detail: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
-                .font(.callout.weight(.medium))
-                .foregroundColor(PPTheme.frostBlue)
-                .frame(width: 24, alignment: .center)
+                .font(.body.weight(.semibold))
+                .foregroundColor(tint)
+                .frame(width: 26, alignment: .center)
                 .padding(.top, 2)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.footnote.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundColor(PPTheme.textPrimary)
                 Text(detail)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundColor(PPTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

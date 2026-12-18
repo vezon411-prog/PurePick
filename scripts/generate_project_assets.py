@@ -7,53 +7,51 @@ ROOT = r"C:\Users\wilme\.gemini\antigravity\scratch\PurePick"
 
 
 def write_png_1024(out_path: str) -> None:
-    """Generate a 1024x1024 Nordic Cool Frosted Glass AppIcon PNG (RGB, no alpha — required by Apple AppIcon)."""
+    """Generate a 1024x1024 Apple App Store Blue & Liquid Frosted White AppIcon PNG (8-bit RGB, no alpha)."""
     w, h = 1024, 1024
     cx, cy = w / 2.0, h / 2.0
     rows = []
 
     for y in range(h):
-        row = bytearray([0])  # Filter type 0 (None)
-        ny = (y - cy) / 512.0
+        row = bytearray([0])
+        ny = y / 1023.0  # 0 top -> 1 bottom
+        cy_norm = (y - cy) / 512.0
         for x in range(w):
-            nx = (x - cx) / 512.0
-            dist = (nx * nx + ny * ny) ** 0.5
+            cx_norm = (x - cx) / 512.0
+            dist = (cx_norm * cx_norm + cy_norm * cy_norm) ** 0.5
 
-            # Deep Nordic Arctic-Slate gradient background with subtle top-left cool mist
-            top_glow = max(0.0, 1.0 - (((nx + 0.35) ** 2 + (ny + 0.45) ** 2) ** 0.5) / 1.45)
-            bg_t = min(1.0, dist / 1.4)
-            r = int(12 * (1 - bg_t) + 7 * bg_t + 18 * top_glow)
-            g = int(18 * (1 - bg_t) + 10 * bg_t + 28 * top_glow)
-            b = int(28 * (1 - bg_t) + 16 * bg_t + 44 * top_glow)
+            # Signature Apple App Store sky-to-royal blue vertical gradient (#38A8FF -> #0066FF)
+            r = int(56 * (1.0 - ny) + 0 * ny)
+            g = int(168 * (1.0 - ny) + 102 * ny)
+            b = int(255 * (1.0 - ny) + 255 * ny)
 
-            # Frosted glass rounded square slab in center (|nx| <= 0.62, |ny| <= 0.62 with corner radius)
-            ax, ay = abs(nx), abs(ny)
-            rx = max(0.0, ax - 0.44)
-            ry = max(0.0, ay - 0.44)
-            in_slab = (ax <= 0.60 and ay <= 0.60) and ((rx * rx + ry * ry) <= 0.16 * 0.16)
-            on_slab_rim = in_slab and ((ax >= 0.585 or ay >= 0.585) or (0.145 * 0.145 <= (rx * rx + ry * ry) <= 0.16 * 0.16))
+            # Subtle top-center specular highlight
+            glow = max(0.0, 1.0 - (((cx_norm) ** 2 + (cy_norm + 0.55) ** 2) ** 0.5) / 1.15)
+            r = min(255, int(r + 36 * glow))
+            g = min(255, int(g + 32 * glow))
 
-            if in_slab:
-                # Translucent frosted glass fill with diagonal frost sheen
-                sheen = max(0.0, 0.55 - (nx + ny) * 0.38)
-                r = min(255, int(r * 0.55 + 36 + 48 * sheen))
-                g = min(255, int(g * 0.55 + 48 + 60 * sheen))
-                b = min(255, int(b * 0.55 + 66 + 76 * sheen))
+            # Back translucent frosted photo card (tilted/offset slightly up)
+            bx, by = abs(cx_norm), abs(cy_norm + 0.08)
+            brx, bry = max(0.0, bx - 0.34), max(0.0, by - 0.26)
+            in_back_card = (bx <= 0.44 and by <= 0.36) and ((brx * brx + bry * bry) <= 0.10 * 0.10)
+            if in_back_card:
+                r = int(r * 0.42 + 255 * 0.58)
+                g = int(g * 0.42 + 255 * 0.58)
+                b = int(b * 0.42 + 255 * 0.58)
 
-            if on_slab_rim:
-                # Top-left specular frost rim highlight
-                rim_light = max(0.25, 0.85 - (nx + ny) * 0.35)
-                r = min(255, int(195 * rim_light + r * (1 - rim_light)))
-                g = min(255, int(218 * rim_light + g * (1 - rim_light)))
-                b = min(255, int(242 * rim_light + b * (1 - rim_light)))
-
-            # Crisp optical ice-silver aperture ring
-            if 0.285 <= dist <= 0.312:
-                r, g, b = 216, 232, 248
-
-            # Center minimal four-point star / precision focus mark
-            if (ax * 1.35 + ay * 1.35) <= 0.135:
-                r, g, b = 236, 244, 252
+            # Foreground crisp pure-white photo card with checkmark/lens accent
+            fx, fy = abs(cx_norm), abs(cy_norm - 0.04)
+            frx, fry = max(0.0, fx - 0.40), max(0.0, fy - 0.32)
+            in_front_card = (fx <= 0.52 and fy <= 0.44) and ((frx * frx + fry * fry) <= 0.12 * 0.12)
+            if in_front_card:
+                r, g, b = 248, 251, 255
+                # Inner Apple-blue sun & mountain minimalist photo glyph
+                sun_d = (((cx_norm + 0.18) ** 2 + (cy_norm + 0.12) ** 2) ** 0.5)
+                if sun_d <= 0.085:
+                    r, g, b = 0, 122, 255
+                mtn_y = 0.26 - max(0.0, 0.26 - abs(cx_norm - 0.06) * 0.72)
+                if cy_norm >= (0.08 + abs(cx_norm - 0.05) * 0.62) and fy <= 0.34 and fx <= 0.42:
+                    r, g, b = 18, 132, 255
 
             row.extend((r, g, b))
         rows.append(bytes(row))
@@ -309,7 +307,7 @@ def generate_xcodeproj() -> None:
 			buildSettings = {{
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PurePick/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -317,7 +315,7 @@ def generate_xcodeproj() -> None:
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.purepick.photojudge;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -331,7 +329,7 @@ def generate_xcodeproj() -> None:
 			buildSettings = {{
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PurePick/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -339,7 +337,7 @@ def generate_xcodeproj() -> None:
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.purepick.photojudge;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

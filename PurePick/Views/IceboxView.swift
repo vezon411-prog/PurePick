@@ -1,7 +1,7 @@
 import SwiftUI
 import UserNotifications
 
-/// 犹豫冰盒（清冷雾面玻璃风：沉淀纠结照片，支持按需开启到期本地通知提醒）
+/// 待定照片区（原“犹豫冰盒”改为直白易懂的“待定”：纠结的照片先放这里，过一天再看）
 struct IceboxView: View {
     @ObservedObject var library: PhotoLibraryService
     @ObservedObject var ledger: DecisionLedgerStore
@@ -22,6 +22,7 @@ struct IceboxView: View {
 
                 if ledger.icebox.isEmpty {
                     emptyIceboxView
+                        .transition(.opacity)
                 } else {
                     let now = Date()
                     let unlocked = ledger.unlockedIceboxEntries(at: now)
@@ -38,6 +39,7 @@ struct IceboxView: View {
                                         now: now,
                                         library: library,
                                         onReviewSingle: {
+                                            HapticEngine.shared.thresholdTick()
                                             reviewScope = .iceboxReview([entry.assetID])
                                         }
                                     )
@@ -48,7 +50,9 @@ struct IceboxView: View {
                     }
                 }
             }
-            .navigationTitle("犹豫冰盒")
+            .animation(PPTheme.springSmooth, value: ledger.icebox.count)
+            .navigationTitle("待定照片")
+            .navigationBarTitleDisplayMode(.large)
             .fullScreenCover(item: $reviewScope) { scope in
                 NavigationStack {
                     SwipeDeckContainerView(
@@ -67,21 +71,23 @@ struct IceboxView: View {
     private func iceboxHeaderCard(unlockedCount: Int, totalCount: Int) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Image(systemName: "snowflake")
-                    .font(.body.weight(.medium))
-                    .foregroundColor(PPTheme.frostBlue)
+                Image(systemName: "clock.fill")
+                    .font(.body)
+                    .foregroundColor(PPTheme.pendingIndigo)
                     .accessibilityHidden(true)
-                Text("已到时可复审 \(unlockedCount) 张  ·  共暂存 \(totalCount) 张")
-                    .font(.subheadline.weight(.semibold))
+                Text("已到时间 \(unlockedCount) 张  ·  共暂放 \(totalCount) 张")
+                    .font(.headline)
                     .foregroundColor(PPTheme.textPrimary)
+                    .numericRollTransition()
             }
 
-            Text("拿不定主意的照片下滑暂存于此，沉淀 \(Int(permissions.iceboxCooldownHours)) 小时跳出当下纠结后，去留一目了然。")
-                .font(.caption)
+            Text("挑照片时拿不定主意，向下滑就能先放到这里，过 \(Int(permissions.iceboxCooldownHours)) 小时再回头看更容易决定留还是删。")
+                .font(.footnote)
                 .foregroundColor(PPTheme.textSecondary)
 
             if !permissions.isIceboxReminderEnabled && permissions.notificationStatus != .denied {
                 Button {
+                    HapticEngine.shared.thresholdTick()
                     Task {
                         _ = await permissions.setIceboxReminder(
                             enabled: true,
@@ -90,69 +96,78 @@ struct IceboxView: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "bell.badge")
+                        Image(systemName: "bell.badge.fill")
                             .font(.caption)
-                        Text("开启冷却到期本地提醒")
-                            .font(.caption.weight(.medium))
+                        Text("开启到期提醒通知")
+                            .font(.caption.weight(.semibold))
                     }
-                    .foregroundColor(PPTheme.frostBlue)
-                    .padding(.horizontal, 12)
+                    .foregroundColor(PPTheme.accentBlue)
+                    .padding(.horizontal, 14)
                     .frame(minHeight: 36)
-                    .background(PPTheme.frostBlue.opacity(0.12), in: Capsule())
-                    .overlay(Capsule().strokeBorder(PPTheme.frostBlue.opacity(0.26), lineWidth: 0.6))
+                    .background(PPTheme.accentBlue.opacity(0.12), in: Capsule())
                 }
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 18))
                 .frame(minHeight: 44, alignment: .leading)
-                .accessibilityHint("开启后，当冰盒内的照片完成沉淀时发送一条本地通知提醒您")
             }
 
             HStack(spacing: 10) {
                 if unlockedCount > 0 {
                     Button {
+                        HapticEngine.shared.thresholdTick()
                         let ids = ledger.unlockedIceboxEntries().map(\.assetID)
                         reviewScope = .iceboxReview(ids)
                     } label: {
-                        Text("审阅已到时照片 (\(unlockedCount))")
-                            .font(.caption.weight(.semibold))
-                            .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                        Text("重选已到时间的 (\(unlockedCount))")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundColor(.white)
                             .padding(.horizontal, 16)
-                            .frame(minHeight: 44)
-                            .background(PPTheme.iceSilver, in: Capsule())
+                            .frame(minHeight: 42)
+                            .background(PPTheme.accentBlue, in: Capsule())
                     }
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 21))
                 }
 
                 Button {
+                    HapticEngine.shared.thresholdTick()
                     let allIDs = ledger.iceboxSorted.map(\.assetID)
                     reviewScope = .iceboxReview(allIDs)
                 } label: {
-                    Text("全部立即复审")
-                        .font(.caption.weight(.medium))
-                        .foregroundColor(PPTheme.textPrimary)
+                    Text("全部现在重选")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(PPTheme.accentBlue)
                         .padding(.horizontal, 16)
-                        .frame(minHeight: 44)
-                        .background(Color.white.opacity(0.08), in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6))
+                        .frame(minHeight: 42)
+                        .background(PPTheme.accentBlue.opacity(0.12), in: Capsule())
                 }
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 21))
             }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.22)
+        .frostedGlassCard(cornerRadius: 20)
     }
 
     private var emptyIceboxView: some View {
         VStack(spacing: 14) {
-            Image(systemName: "snowflake")
-                .font(.largeTitle.weight(.light))
-                .foregroundColor(PPTheme.frostBlue.opacity(0.65))
-                .accessibilityHidden(true)
-            Text("冰盒暂无照片")
-                .font(.headline)
+            ZStack {
+                Circle()
+                    .fill(PPTheme.pendingIndigo.opacity(0.12))
+                    .frame(width: 76, height: 76)
+                Image(systemName: "clock")
+                    .font(.largeTitle)
+                    .foregroundColor(PPTheme.pendingIndigo)
+            }
+            .accessibilityHidden(true)
+
+            Text("暂无待定照片")
+                .font(.title3.weight(.bold))
                 .foregroundColor(PPTheme.textPrimary)
-            Text("审阅照片遇到纠结瞬间时向下滑动，即可暂存冰盒沉淀 \(Int(permissions.iceboxCooldownHours)) 小时。")
-                .font(.caption)
+
+            Text("挑照片时遇到纠结舍不得立刻删的照片，向下滑即可先放进这里，过 \(Int(permissions.iceboxCooldownHours)) 小时再决定。")
+                .font(.subheadline)
                 .foregroundColor(PPTheme.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 42)
+                .padding(.horizontal, 40)
         }
     }
 }
@@ -173,22 +188,22 @@ private struct IceboxGridCell: View {
                     AsyncThumbnailSquare(assetID: entry.assetID, library: library, size: geo.size.width)
 
                     Text(statusLabel)
-                        .font(.caption2.weight(.semibold).monospacedDigit())
-                        .foregroundColor(unlocked ? Color(red: 0.05, green: 0.07, blue: 0.10) : PPTheme.textPrimary)
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .foregroundColor(.white)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
                         .background(
                             unlocked
-                                ? PPTheme.iceSilver
-                                : Color(red: 0.04, green: 0.06, blue: 0.09).opacity(0.84)
+                                ? PPTheme.accentBlue.opacity(0.92)
+                                : Color.black.opacity(0.62)
                         )
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .aspectRatio(1, contentMode: .fit)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("冰盒照片，状态：\(statusLabel)，点按立即复审")
+        .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 12))
+        .accessibilityLabel("待定照片，\(statusLabel)，点按重新挑选")
     }
 }

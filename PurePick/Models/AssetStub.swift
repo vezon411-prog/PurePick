@@ -114,7 +114,7 @@ struct MomentCluster: Identifiable, Hashable, Sendable {
         AssetStub.formatterLock.lock()
         let timeStr = AssetStub.clusterTitleFormatter.string(from: startDate)
         AssetStub.formatterLock.unlock()
-        return "\(timeStr) · 同刻 \(assets.count) 张"
+        return "\(timeStr) · 连拍 \(assets.count) 张"
     }
 }
 

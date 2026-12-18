@@ -80,10 +80,12 @@ def main() -> int:
         if required_key not in plist_data:
             errors.append(f"Info.plist missing required key: {required_key}")
 
-    if plist_data.get("CFBundleShortVersionString") != "1.2.0" or plist_data.get("CFBundleVersion") != "3":
+    if plist_data.get("CFBundleShortVersionString") != "1.3.0" or plist_data.get("CFBundleVersion") != "4":
         errors.append(
-            f"Info.plist version mismatch: {plist_data.get('CFBundleShortVersionString')} ({plist_data.get('CFBundleVersion')}), expected 1.2.0 (3)"
+            f"Info.plist version mismatch: {plist_data.get('CFBundleShortVersionString')} ({plist_data.get('CFBundleVersion')}), expected 1.3.0 (4)"
         )
+    if "UIUserInterfaceStyle" in plist_data:
+        errors.append("Info.plist must NOT hard-force UIUserInterfaceStyle=Dark; App Store adaptive palette must follow system/user choice!")
     if plist_data.get("PHPhotoLibraryPreventAutomaticLimitedAccessAlert") is not True:
         errors.append("Info.plist PHPhotoLibraryPreventAutomaticLimitedAccessAlert must be True")
     checks_passed.append("Info.plist v1.1.0 (Build 2) XML & PhotoKit / Face ID / Limited-Access privacy keys verified")
@@ -126,6 +128,13 @@ def main() -> int:
         # Check iOS 17-only 2-parameter .onChange(of: ...) { a, b in
         if re.search(r"\.onChange\s*\(\s*of:[^)]+\)\s*\{\s*\w+\s*,\s*\w+\s+in", stripped):
             errors.append(f"{rel}: Uses iOS 17+ two-parameter .onChange closure (incompatible with iOS 16.0 target)")
+
+        # Plain-Language Copywriting Gate: forbid abstract jargon in UI string literals
+        banned_jargon = ["犹豫冰盒", "冰盒", "逐帧审", "暂存保险箱", "暂存箱", "同刻连拍", "同刻守擂", "守擂", "擂主", "微冲刺", "完成冲刺"]
+        for literal in re.findall(r'"([^"\\\n]*)"', raw):
+            for bad in banned_jargon:
+                if bad in literal:
+                    errors.append(f"{rel}: Contains banned abstract UI term '{bad}' in string literal \"{literal}\"")
 
         # Apple HIG Typography Gate: forbid < 11pt hardcoded font sizes
         for m in re.finditer(r"\.system\s*\(\s*size:\s*([0-9]+(?:\.[0-9]+)?)", stripped):
@@ -227,8 +236,8 @@ def main() -> int:
     pbx_stripped = strip_swift_comments_and_strings(pbx_raw)
     check_balanced_delimiters(pbx_stripped, "PurePick.xcodeproj/project.pbxproj", errors)
 
-    if "MARKETING_VERSION = 1.2.0;" not in pbx_raw or "CURRENT_PROJECT_VERSION = 3;" not in pbx_raw:
-        errors.append("project.pbxproj version mismatch (expected MARKETING_VERSION = 1.2.0, CURRENT_PROJECT_VERSION = 3)")
+    if "MARKETING_VERSION = 1.3.0;" not in pbx_raw or "CURRENT_PROJECT_VERSION = 4;" not in pbx_raw:
+        errors.append("project.pbxproj version mismatch (expected MARKETING_VERSION = 1.3.0, CURRENT_PROJECT_VERSION = 4)")
 
     for sf in swift_files:
         rel = os.path.relpath(sf, ROOT).replace("\\", "/")

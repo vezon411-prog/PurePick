@@ -1,6 +1,7 @@
 import SwiftUI
+import UIKit
 
-/// 自主精筛透镜：仅筛选待审阅流，绝不进行任何自动预勾选批量删除
+/// 按照片类型分类筛选：仅帮你挑出对应类型的照片，绝不自动批量误删
 enum FilterLens: String, CaseIterable, Identifiable, Sendable {
     case allUnreviewed
     case screenshotsOnly
@@ -12,29 +13,29 @@ enum FilterLens: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .allUnreviewed: return "全量待审"
-        case .screenshotsOnly: return "截图专审"
+        case .allUnreviewed: return "全部未整理"
+        case .screenshotsOnly: return "手机截图"
         case .videosAndHighMP: return "视频与大图"
         case .livePhotosOnly: return "实况照片"
-        case .randomSprint30: return "随机 30 张"
+        case .randomSprint30: return "随机挑 30 张"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .allUnreviewed: return "按时间从新到旧逐张过目"
-        case .screenshotsOnly: return "集中清理临时截图防误删"
-        case .videosAndHighMP: return "优先腾出大体积媒体空间"
-        case .livePhotosOnly: return "点按检视动态画面与声音"
-        case .randomSprint30: return "无压力碎片化随手清一组"
+        case .allUnreviewed: return "按拍摄时间一张张挑选"
+        case .screenshotsOnly: return "集中清理临时截图防漏删"
+        case .videosAndHighMP: return "优先清理最占空间的大文件"
+        case .livePhotosOnly: return "点按播放动态画面与声音"
+        case .randomSprint30: return "碎片时间随手轻松整理一组"
         }
     }
 
     var iconName: String {
         switch self {
-        case .allUnreviewed: return "rectangle.stack"
-        case .screenshotsOnly: return "viewfinder.rectangular"
-        case .videosAndHighMP: return "arrow.up.right.video"
+        case .allUnreviewed: return "photo.on.rectangle.angled"
+        case .screenshotsOnly: return "rectangle.inset.filled.and.person.filled"
+        case .videosAndHighMP: return "video.badge.waveform"
         case .livePhotosOnly: return "livephoto"
         case .randomSprint30: return "sparkles"
         }
@@ -42,16 +43,16 @@ enum FilterLens: String, CaseIterable, Identifiable, Sendable {
 
     var accentColor: Color {
         switch self {
-        case .allUnreviewed: return PPTheme.iceSilver
-        case .screenshotsOnly: return PPTheme.frostBlue
-        case .videosAndHighMP: return Color(red: 0.68, green: 0.78, blue: 0.90)
-        case .livePhotosOnly: return PPTheme.keepMint
-        case .randomSprint30: return Color(red: 0.75, green: 0.80, blue: 0.94)
+        case .allUnreviewed: return PPTheme.accentBlue
+        case .screenshotsOnly: return Color(uiColor: .systemIndigo)
+        case .videosAndHighMP: return PPTheme.warmOrange
+        case .livePhotosOnly: return PPTheme.keepGreen
+        case .randomSprint30: return Color(uiColor: .systemTeal)
         }
     }
 }
 
-/// 年月时光切片（避免一次性面对数千张总数带来的心理压力）
+/// 按月份分组（化整为零，不用一次面对几千张照片有压力）
 struct MonthSlice: Identifiable, Hashable, Sendable {
     let id: String // "2026-12"
     let year: Int

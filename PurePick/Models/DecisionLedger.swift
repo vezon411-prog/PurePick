@@ -32,14 +32,14 @@ struct IceboxEntry: Codable, Identifiable, Equatable, Sendable {
     func remainingText(at now: Date = Date()) -> String {
         let remaining = unlockAt.timeIntervalSince(now)
         if remaining <= 0 {
-            return "已冷却 · 可复审"
+            return "已到时间 · 可重选"
         }
         let hours = Int(remaining) / 3600
         let minutes = (Int(remaining) % 3600) / 60
         if hours > 0 {
-            return "冷却剩余 \(hours)h \(minutes)m"
+            return "还剩 \(hours)小时\(minutes)分"
         }
-        return "冷却剩余 \(max(1, minutes))m"
+        return "还剩 \(max(1, minutes))分钟"
     }
 }
 

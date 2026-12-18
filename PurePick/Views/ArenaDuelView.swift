@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 同刻双图同步缩放比选视图（清冷雾面玻璃风：上下分屏清晰明了，联动放大立判高下）
+/// 相似连拍上下放大对比页（App Store 通透配色 + 沉浸式液态玻璃状态栏 + 双指同步缩放对比细节）
 struct ArenaDuelView: View {
     let cluster: MomentCluster
     @ObservedObject var library: PhotoLibraryService
@@ -21,59 +21,80 @@ struct ArenaDuelView: View {
             NordicCanvasBackground()
 
             VStack(spacing: 10) {
-                topBar
-
                 if vm.isFinished {
                     arenaSummaryView
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 } else if let champ = vm.champion, let chall = vm.challenger {
                     duelSlotView(
-                        roleTitle: "上方 · 当前保留候选",
-                        accent: PPTheme.iceSilver,
+                        roleTitle: "上方照片",
+                        accent: PPTheme.accentBlue,
                         stub: champ,
                         xray: vm.championXRay,
-                        buttonTitle: "✓ 选上方（淘汰下方）",
-                        onPickWinner: { vm.crownChampionKeepTop() }
+                        buttonTitle: "✓ 留上面这张（删下面）",
+                        onPickWinner: {
+                            withAnimation(PPTheme.springSmooth) {
+                                vm.crownChampionKeepTop()
+                            }
+                        }
                     )
 
                     centerControlStrip
 
                     duelSlotView(
-                        roleTitle: "下方 · 对比照片",
-                        accent: PPTheme.frostBlue,
+                        roleTitle: "下方照片",
+                        accent: PPTheme.keepGreen,
                         stub: chall,
                         xray: vm.challengerXRay,
-                        buttonTitle: "✓ 选下方（淘汰上方）",
-                        onPickWinner: { vm.crownChallengerKeepBottom() }
+                        buttonTitle: "✓ 留下面这张（删上面）",
+                        onPickWinner: {
+                            withAnimation(PPTheme.springSmooth) {
+                                vm.crownChallengerKeepBottom()
+                            }
+                        }
                     )
                 } else if let solo = vm.champion {
                     finalSoloInspectionView(stub: solo)
+                        .transition(.opacity)
                 }
             }
             .padding(.horizontal, 14)
+            .padding(.top, 8)
             .padding(.bottom, 10)
+            .animation(PPTheme.springSmooth, value: vm.isFinished)
+            .animation(PPTheme.springSmooth, value: vm.champion?.id)
+            .animation(PPTheme.springSmooth, value: vm.challenger?.id)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            GlassStatusHeaderBar {
+                topBarContent
+            }
         }
     }
 
-    private var topBar: some View {
+    private var topBarContent: some View {
         HStack(spacing: 12) {
             Button {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.callout.weight(.medium))
-                    .foregroundColor(PPTheme.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.20, interactive: true)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundColor(PPTheme.textSecondary)
+                    .frame(width: 38, height: 38)
+                    .background(Color.primary.opacity(0.07), in: Circle())
             }
-            .accessibilityLabel("关闭同刻双图对比")
+            .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 19))
+            .frame(minWidth: 44, minHeight: 44)
+            .accessibilityIdentifier("arena_close_btn")
+            .accessibilityLabel("关闭相似连拍对比")
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("同刻双图对比")
-                    .font(.subheadline.weight(.semibold))
+                Text("相似连拍对比")
+                    .font(.headline.weight(.bold))
                     .foregroundColor(PPTheme.textPrimary)
-                Text(vm.isFinished ? "本组已比选完成" : "剩余 \(vm.remainingChallengersCount) 张待对比 · 双指同步缩放")
-                    .font(.caption2)
+                Text(vm.isFinished ? "这一组已挑选完成" : "还剩 \(vm.remainingChallengersCount) 张待比 · 双指同步放大看细节")
+                    .font(.caption)
                     .foregroundColor(PPTheme.textSecondary)
+                    .numericRollTransition()
             }
 
             Spacer()
@@ -82,30 +103,35 @@ struct ArenaDuelView: View {
                 Button {
                     vm.resetZoom()
                 } label: {
-                    Text(String(format: "%.1fx 复位", vm.syncScale))
-                        .font(.caption.monospacedDigit().weight(.semibold))
-                        .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                    Text(String(format: "%.1fx 还原", vm.syncScale))
+                        .font(.caption.monospacedDigit().weight(.bold))
+                        .foregroundColor(.white)
                         .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .background(PPTheme.iceSilver, in: Capsule())
+                        .frame(minHeight: 34)
+                        .background(PPTheme.accentBlue, in: Capsule())
                 }
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 17))
                 .frame(minWidth: 44, minHeight: 44)
-                .accessibilityLabel("复位缩放比例")
+                .transition(.scale.combined(with: .opacity))
+                .accessibilityLabel("还原缩放比例")
             }
 
             Button {
-                vm.undoLastArenaAction()
+                withAnimation(PPTheme.springSmooth) {
+                    vm.undoLastArenaAction()
+                }
             } label: {
                 Image(systemName: "arrow.uturn.backward")
-                    .font(.callout.weight(.medium))
-                    .foregroundColor(vm.canUndo ? PPTheme.textPrimary : PPTheme.textMuted.opacity(0.4))
-                    .frame(width: 44, height: 44)
-                    .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.18, interactive: true)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(vm.canUndo ? PPTheme.accentBlue : PPTheme.textMuted)
+                    .frame(width: 38, height: 38)
+                    .background(Color.primary.opacity(0.06), in: Circle())
             }
+            .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 19))
+            .frame(minWidth: 44, minHeight: 44)
             .disabled(!vm.canUndo)
-            .accessibilityLabel("撤回上一步对比选择")
+            .accessibilityLabel("撤回上一步")
         }
-        .padding(.top, 6)
     }
 
     private func duelSlotView(
@@ -127,21 +153,21 @@ struct ArenaDuelView: View {
             VStack {
                 HStack {
                     Text(roleTitle)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundColor(PPTheme.textPrimary)
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.white)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                        .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.22)
+                        .photoOverlayFrost(cornerRadius: 18)
 
                     Spacer()
 
                     if let xray {
                         Text("\(xray.formattedSize) · \(xray.sharpnessHint)")
-                            .font(.caption2.monospacedDigit().weight(.medium))
-                            .foregroundColor(PPTheme.textPrimary)
+                            .font(.caption2.monospacedDigit().weight(.semibold))
+                            .foregroundColor(.white)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
+                            .photoOverlayFrost(cornerRadius: 18)
                     }
                 }
                 .padding(10)
@@ -150,58 +176,65 @@ struct ArenaDuelView: View {
 
                 Button(action: onPickWinner) {
                     Text(buttonTitle)
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(.white)
                         .padding(.horizontal, 22)
-                        .frame(minHeight: 44)
+                        .frame(minHeight: 42)
                         .background(accent, in: Capsule())
-                        .shadow(color: .black.opacity(0.38), radius: 10, y: 4)
+                        .shadow(color: accent.opacity(0.35), radius: 10, y: 4)
                 }
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 21))
                 .padding(.bottom, 12)
                 .accessibilityLabel(buttonTitle)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(accent.opacity(0.28), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(accent.opacity(0.28), lineWidth: 1.0)
         )
     }
 
     private var centerControlStrip: some View {
         HStack(spacing: 12) {
             Button {
-                vm.keepBothAndAdvance()
+                withAnimation(PPTheme.springSmooth) {
+                    vm.keepBothAndAdvance()
+                }
             } label: {
-                Label("两张都留", systemImage: "checkmark.circle")
-                    .font(.caption.weight(.medium))
-                    .foregroundColor(PPTheme.keepMint)
+                Label("两张都留", systemImage: "checkmark.circle.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(PPTheme.keepGreen)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.18, interactive: true)
+                    .frame(minHeight: 40)
+                    .background(PPTheme.keepGreen.opacity(0.12), in: Capsule())
             }
-            .accessibilityLabel("保留上下两张照片并继续下一张对比")
+            .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 20))
+            .accessibilityLabel("两张照片都保留")
 
             Spacer()
 
-            Text("双击或双指联动放大")
+            Text("双击或双指同步放大")
                 .font(.caption2)
-                .foregroundColor(PPTheme.textMuted)
+                .foregroundColor(PPTheme.textSecondary)
 
             Spacer()
 
             Button {
-                vm.trashBothAndAdvance()
+                withAnimation(PPTheme.springSmooth) {
+                    vm.trashBothAndAdvance()
+                }
             } label: {
-                Label("两张都删", systemImage: "trash")
-                    .font(.caption.weight(.medium))
-                    .foregroundColor(PPTheme.trashRose)
+                Label("两张都删", systemImage: "trash.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(PPTheme.deleteRed)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.18, interactive: true)
+                    .frame(minHeight: 40)
+                    .background(PPTheme.deleteRed.opacity(0.12), in: Capsule())
             }
-            .accessibilityLabel("将上下两张照片都移入暂存箱")
+            .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 20))
+            .accessibilityLabel("两张照片都放入待删清单")
         }
     }
 
@@ -217,22 +250,22 @@ struct ArenaDuelView: View {
 
                 VStack {
                     HStack {
-                        Text("最后 1 张候选 · 请确认去留")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundColor(PPTheme.textPrimary)
+                        Text("最后 1 张照片 · 请决定留还是删")
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(.white)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 5)
-                            .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.22)
+                            .photoOverlayFrost(cornerRadius: 18)
 
                         Spacer()
 
                         if let xray = vm.championXRay {
                             Text("\(xray.formattedSize) · \(xray.sharpnessHint)")
-                                .font(.caption2.monospacedDigit().weight(.medium))
-                                .foregroundColor(PPTheme.textPrimary)
+                                .font(.caption2.monospacedDigit().weight(.semibold))
+                                .foregroundColor(.white)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
+                                .photoOverlayFrost(cornerRadius: 18)
                         }
                     }
                     .padding(12)
@@ -240,32 +273,38 @@ struct ArenaDuelView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.8)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.6)
             )
 
             HStack(spacing: 12) {
                 Button {
-                    vm.trashFinalSoloSurvivor()
+                    withAnimation(PPTheme.springSmooth) {
+                        vm.trashFinalSoloSurvivor()
+                    }
                 } label: {
-                    Label("移入暂存箱", systemImage: "trash")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundColor(PPTheme.trashRose)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .frostedGlassCard(cornerRadius: 16, rimOpacity: 0.20, interactive: true)
+                    Label("放入待删", systemImage: "trash")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(PPTheme.deleteRed)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(PPTheme.deleteRed.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 16))
 
                 Button {
-                    vm.keepFinalSoloSurvivor()
+                    withAnimation(PPTheme.springSmooth) {
+                        vm.keepFinalSoloSurvivor()
+                    }
                 } label: {
                     Label("保留这张", systemImage: "checkmark")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(PPTheme.accentBlue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 16))
             }
         }
     }
@@ -273,35 +312,43 @@ struct ArenaDuelView: View {
     private var arenaSummaryView: some View {
         VStack(spacing: 18) {
             Spacer()
-            Image(systemName: "checkmark.seal")
-                .font(.largeTitle.weight(.light))
-                .foregroundColor(PPTheme.iceSilver)
-                .accessibilityHidden(true)
+            ZStack {
+                Circle()
+                    .fill(PPTheme.keepGreen.opacity(0.14))
+                    .frame(width: 76, height: 76)
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.largeTitle)
+                    .foregroundColor(PPTheme.keepGreen)
+            }
+            .accessibilityHidden(true)
 
             if let finalChamp = vm.champion {
                 AsyncThumbnailSquare(assetID: finalChamp.id, library: library, size: 124)
             }
 
-            Text("本组连拍比选完成")
-                .font(.title3.weight(.semibold))
+            Text("这一组连拍已挑完")
+                .font(.title3.weight(.bold))
                 .foregroundColor(PPTheme.textPrimary)
 
-            Text("保留 **\(vm.keptCountInArena)** 张，移入暂存箱 **\(vm.trashedCountInArena)** 张。")
+            Text("保留了 **\(vm.keptCountInArena)** 张，放入待删 **\(vm.trashedCountInArena)** 张。")
                 .font(.subheadline)
                 .foregroundColor(PPTheme.textSecondary)
 
             HStack(spacing: 14) {
                 if vm.canUndo {
                     Button {
-                        vm.undoLastArenaAction()
+                        withAnimation(PPTheme.springSmooth) {
+                            vm.undoLastArenaAction()
+                        }
                     } label: {
                         Text("撤回上一步")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundColor(PPTheme.textPrimary)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(PPTheme.accentBlue)
                             .padding(.horizontal, 18)
                             .frame(minHeight: 46)
-                            .frostedGlassCard(cornerRadius: 23, rimOpacity: 0.20, interactive: true)
+                            .background(PPTheme.accentBlue.opacity(0.12), in: Capsule())
                     }
+                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 23))
                 }
 
                 Button {
@@ -309,11 +356,12 @@ struct ArenaDuelView: View {
                 } label: {
                     Text("完成返回")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
-                        .padding(.horizontal, 24)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 26)
                         .frame(minHeight: 46)
-                        .background(PPTheme.iceSilver, in: Capsule())
+                        .background(PPTheme.accentBlue, in: Capsule())
                 }
+                .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 23))
             }
             Spacer()
         }
