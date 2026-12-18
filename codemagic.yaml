@@ -13,7 +13,7 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Compile and Package Unsigned Release iOS IPA (v1.3.0 Build 4)
+      - name: Compile and Package Unsigned Release iOS IPA (v1.3.1 Build 5)
         script: |
           set -eo pipefail
           xcodebuild clean build \
@@ -64,6 +64,7 @@ workflows:
           if ! command -v xcodegen >/dev/null 2>&1; then
             curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xcodegen.zip
             unzip -qo /tmp/xcodegen.zip -d /tmp/xcodegen_bin
+            chmod +x /tmp/xcodegen_bin/xcodegen/bin/xcodegen
             export PATH="/tmp/xcodegen_bin/xcodegen/bin:$PATH"
           fi
           xcodegen generate
@@ -105,7 +106,7 @@ workflows:
           import os, zlib, struct
           out_dir = "/tmp/purepick_seed_media"
           os.makedirs(out_dir, exist_ok=True)
-          def make_png(path, w, h, r0, g0, b0):
+          def make_png(path, w, h, r0, g0, b0, is_screenshot=False):
               rows = []
               for y in range(h):
                   row = bytearray([0])
@@ -117,21 +118,31 @@ workflows:
               def chunk(t, d):
                   return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
               ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+              exif_chunk = b""
+              if is_screenshot:
+                  uc = b"ASCII\x00\x00\x00Screenshot"
+                  tiff = (
+                      b"MM\x00\x2a\x00\x00\x00\x08"
+                      + struct.pack(">H", 1) + struct.pack(">HHII", 0x8769, 4, 1, 26) + struct.pack(">I", 0)
+                      + struct.pack(">H", 1) + struct.pack(">HHII", 0x9286, 7, len(uc), 44) + struct.pack(">I", 0)
+                      + uc
+                  )
+                  exif_chunk = chunk(b"eXIf", tiff)
               with open(path, "wb") as f:
-                  f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 4)) + chunk(b"IEND", b""))
+                  f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + exif_chunk + chunk(b"IDAT", zlib.compress(raw, 4)) + chunk(b"IEND", b""))
 
           palette = [
-              (640, 800, 32, 68, 108),
-              (640, 800, 36, 74, 114),
-              (640, 800, 40, 80, 120),
-              (585, 1266, 48, 62, 82),
-              (585, 1266, 56, 70, 90),
-              (800, 600, 72, 92, 110),
-              (800, 600, 84, 62, 74),
-              (720, 960, 44, 88, 84),
+              (640, 800, 32, 68, 108, False),
+              (640, 800, 36, 74, 114, False),
+              (640, 800, 40, 80, 120, False),
+              (585, 1266, 48, 62, 82, True),
+              (585, 1266, 56, 70, 90, True),
+              (800, 600, 72, 92, 110, False),
+              (800, 600, 84, 62, 74, False),
+              (720, 960, 44, 88, 84, False),
           ]
-          for idx, (w, h, r, g, b) in enumerate(palette):
-              make_png(f"{out_dir}/seed_{idx+1:02d}.png", w, h, r, g, b)
+          for idx, (w, h, r, g, b, is_shot) in enumerate(palette):
+              make_png(f"{out_dir}/seed_{idx+1:02d}.png", w, h, r, g, b, is_shot)
           PY
 
           xcrun simctl addmedia "$SIM_UDID" /tmp/purepick_seed_media/*.png

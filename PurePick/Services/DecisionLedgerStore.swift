@@ -120,6 +120,40 @@ final class DecisionLedgerStore: ObservableObject {
         scheduleSave()
     }
 
+    /// 批量将指定照片（如系统截图）一键移入待删清单，单次发布 UI 更新零卡顿
+    func stageBatchForTrash(orderedIDs: [String], bytesByID: [String: Int64], sourceTag: String) {
+        guard !orderedIDs.isEmpty else { return }
+        let now = Date()
+        var hadAnyIcebox = false
+        var newlyReviewed = 0
+
+        for (idx, assetID) in orderedIDs.enumerated() {
+            let wasUnreviewed = isUnreviewed(assetID)
+            if icebox.removeValue(forKey: assetID) != nil {
+                hadAnyIcebox = true
+            }
+            keptIDs.remove(assetID)
+            let est = max(0, bytesByID[assetID] ?? 0)
+            stagedTrash[assetID] = StagedTrashEntry(
+                assetID: assetID,
+                stagedAt: now.addingTimeInterval(Double(-idx) * 0.001),
+                estimatedBytes: est,
+                sourceTag: sourceTag
+            )
+            if wasUnreviewed {
+                newlyReviewed += 1
+            }
+        }
+
+        if newlyReviewed > 0 {
+            stats.totalReviewedCount += newlyReviewed
+        }
+        if hadAnyIcebox {
+            notifyIceboxScheduleUpdated()
+        }
+        scheduleSave()
+    }
+
     func freezeInIcebox(_ assetID: String, cooldownHours: Double = 24.0, recordUndo: Bool = true) {
         let prev = currentState(of: assetID)
         let wasUnreviewed = isUnreviewed(assetID)

@@ -22,7 +22,7 @@ private struct DashboardSummary {
         case .livePhotosOnly:
             return livePhotosCount
         case .randomSprint30:
-            return min(30, unreviewedTotal)
+            return unreviewedTotal
         }
     }
 }
@@ -75,6 +75,17 @@ struct HomeDashboardView: View {
                         }
 
                         heroStatsCard(unreviewedTotal: summary.unreviewedTotal)
+
+                        ScreenshotQuickCleanCard(
+                            library: library,
+                            ledger: ledger,
+                            showWhenEmpty: true,
+                            onJumpToTrash: {
+                                withAnimation(PPTheme.springSmooth) {
+                                    selectedTab = .trashVault
+                                }
+                            }
+                        )
 
                         miniGamesPromoBanner
 

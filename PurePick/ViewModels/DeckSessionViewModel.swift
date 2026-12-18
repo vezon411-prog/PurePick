@@ -36,12 +36,10 @@ final class DeckSessionViewModel: ObservableObject {
     @Published private(set) var currentXRay: AssetXRayReport?
     @Published var isXRayEnabled: Bool
 
-    // 30 帧微冲刺状态
-    let sprintGoal: Int = 30
-    @Published private(set) var sprintStepCount: Int = 0
-    @Published var showSprintMilestone: Bool = false
+    // 本次会话已连续整理张数（仅静默计数，绝不每 30 张弹窗打断用户心流）
+    @Published private(set) var sessionStepCount: Int = 0
 
-    // 同刻对比触发状态
+    // 相似连拍对比触发状态
     @Published var activeArenaCluster: MomentCluster?
 
     private var xrayTask: Task<Void, Never>?
@@ -76,6 +74,13 @@ final class DeckSessionViewModel: ObservableObject {
         return "\(min(currentIndex + 1, queue.count)) / \(queue.count)"
     }
 
+    var isScreenshotScope: Bool {
+        if case .lens(.screenshotsOnly) = scope {
+            return true
+        }
+        return false
+    }
+
     var availableMomentCluster: MomentCluster? {
         guard let stub = currentStub,
               let rawCluster = library.clusterByAssetID[stub.id] else {
@@ -104,7 +109,7 @@ final class DeckSessionViewModel: ObservableObject {
             case .livePhotosOnly:
                 return unreviewed.filter { $0.mediaKind == .livePhoto }
             case .randomSprint30:
-                return Array(unreviewed.shuffled().prefix(30))
+                return unreviewed.shuffled()
             }
         case .month(let slice):
             let idSet = Set(slice.assetIDs)
@@ -174,8 +179,8 @@ final class DeckSessionViewModel: ObservableObject {
         guard let undoneID = ledger.undoLastDecision() else { return }
         HapticEngine.shared.undoTriggered()
 
-        if sprintStepCount > 0 {
-            sprintStepCount -= 1
+        if sessionStepCount > 0 {
+            sessionStepCount -= 1
         }
         if let foundIndex = queue.firstIndex(where: { $0.id == undoneID }) {
             currentIndex = foundIndex
@@ -214,15 +219,11 @@ final class DeckSessionViewModel: ObservableObject {
             library.stubsByID[stub.id] != nil && isPendingInCurrentScope(stub.id)
         }
 
-        // 若用户在暂存箱将照片退回待审、在设置中重置记录或新授权了部分照片，自动补齐到待审尾部
-        if case .lens(.randomSprint30) = scope {
-            // 随机 30 张保持固定抽样容量，不额外追加
-        } else {
-            let existingTailIDs = Set(filteredTail.map(\.id))
-            let newlyEligible = buildCandidatesForScope().filter { !existingTailIDs.contains($0.id) }
-            if !newlyEligible.isEmpty {
-                filteredTail.append(contentsOf: newlyEligible)
-            }
+        // 若用户在待删清单将照片退回未整理、在设置中重置记录或新授权了照片，自动补齐到尾部
+        let existingTailIDs = Set(filteredTail.map(\.id))
+        let newlyEligible = buildCandidatesForScope().filter { !existingTailIDs.contains($0.id) }
+        if !newlyEligible.isEmpty {
+            filteredTail.append(contentsOf: newlyEligible)
         }
 
         if filteredTail.isEmpty {
@@ -241,14 +242,8 @@ final class DeckSessionViewModel: ObservableObject {
     // MARK: - 推进与预热
 
     private func advanceAfterDecision() {
-        sprintStepCount += 1
+        sessionStepCount += 1
         currentIndex += 1
-
-        if sprintStepCount > 0 && sprintStepCount % sprintGoal == 0 {
-            ledger.recordSprintCompleted()
-            HapticEngine.shared.sprintMilestoneReached()
-            showSprintMilestone = true
-        }
         refreshCurrentCardContext()
     }
 

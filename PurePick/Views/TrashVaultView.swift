@@ -29,6 +29,14 @@ struct TrashVaultView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             safetyBanner
 
+                            if library.systemScreenshotStubs(excludeFavorites: true).contains(where: { ledger.stagedTrash[$0.id] == nil }) {
+                                ScreenshotQuickCleanCard(
+                                    library: library,
+                                    ledger: ledger,
+                                    showWhenEmpty: false
+                                )
+                            }
+
                             LazyVGrid(columns: gridColumns, spacing: 10) {
                                 ForEach(ledger.stagedTrashSorted) { entry in
                                     StagedTrashGridCell(
@@ -180,6 +188,15 @@ struct TrashVaultView: View {
                 .foregroundColor(PPTheme.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
+
+            ScreenshotQuickCleanCard(
+                library: library,
+                ledger: ledger,
+                showWhenEmpty: false
+            )
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+
             Spacer()
         }
     }

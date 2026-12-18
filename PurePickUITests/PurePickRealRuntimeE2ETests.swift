@@ -156,6 +156,19 @@ final class PurePickRealRuntimeE2ETests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["相册整理"].waitForExistence(timeout: 10.0))
 
+        // 0. 校验首页“系统截图一键删除”卡片真实渲染（如当前模拟器相册识别到系统截图则实测唤起一键删除菜单并取消以保留后续用例素材）
+        XCTAssertTrue(app.staticTexts["系统截图一键删除"].waitForExistence(timeout: 5.0))
+        let quickScreenshotBtn = app.buttons["screenshot_quick_delete_btn"]
+        XCTAssertTrue(quickScreenshotBtn.exists)
+        if quickScreenshotBtn.isEnabled {
+            quickScreenshotBtn.tap()
+            let cancelSheetBtn = app.buttons["取消"]
+            if cancelSheetBtn.waitForExistence(timeout: 4.0) {
+                saveEvidenceScreenshot("03b_screenshot_one_click_delete_dialog")
+                cancelSheetBtn.tap()
+            }
+        }
+
         // 1. 打开“设置与权限”实测外观与权限面板
         let settingsBtn = app.buttons["dashboard_settings_btn"]
         XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5.0) && settingsBtn.isHittable)

@@ -350,8 +350,8 @@ struct PermissionsSettingsSheet: View {
     }
 
     private var versionFooter: some View {
-        let shortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.3.0"
-        let buildNum = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "4"
+        let shortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.3.1"
+        let buildNum = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "5"
         return HStack {
             Spacer()
             Text("留帧 PurePick  ·  v\(shortVer) (Build \(buildNum))  ·  100% 本地离线")

@@ -176,10 +176,6 @@ struct SwipeDeckView: View {
         }) { cluster in
             ArenaDuelView(cluster: cluster, library: library, ledger: ledger)
         }
-        .sheet(isPresented: $session.showSprintMilestone) {
-            sprintMilestoneSheet
-                .presentationDetents([.medium])
-        }
     }
 
     // MARK: - 沉浸式毛玻璃状态栏顶栏（带原生半透明模糊与极细底部分割线）
@@ -205,20 +201,36 @@ struct SwipeDeckView: View {
                 Text(session.scope.navigationTitle)
                     .font(.headline.weight(.bold))
                     .foregroundColor(PPTheme.textPrimary)
+                    .lineLimit(1)
                 HStack(spacing: 6) {
                     Text(session.progressText)
                         .font(.caption.monospacedDigit().weight(.medium))
                         .foregroundColor(PPTheme.textSecondary)
                         .numericRollTransition()
-                    Text("· 本轮 \(session.sprintStepCount % session.sprintGoal)/\(session.sprintGoal)")
-                        .font(.caption.monospacedDigit().weight(.medium))
-                        .foregroundColor(PPTheme.accentBlue)
-                        .numericRollTransition()
+                    if ledger.stagedTrash.count > 0 {
+                        Button {
+                            HapticEngine.shared.thresholdTick()
+                            onJumpToTrash()
+                        } label: {
+                            Text("· 待删 \(ledger.stagedTrash.count) 张")
+                                .font(.caption.monospacedDigit().weight(.semibold))
+                                .foregroundColor(PPTheme.deleteRed)
+                                .numericRollTransition()
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
-            .accessibilityElement(children: .combine)
 
-            Spacer()
+            Spacer(minLength: 4)
+
+            if session.isScreenshotScope || session.currentStub?.mediaKind == .screenshot {
+                ScreenshotQuickCleanPillButton(
+                    library: library,
+                    ledger: ledger,
+                    onJumpToTrash: onJumpToTrash
+                )
+            }
 
             Button {
                 withAnimation(PPTheme.springSnappy) {
@@ -553,66 +565,6 @@ struct SwipeDeckView: View {
                 }
             }
             Spacer()
-        }
-    }
-
-    // MARK: - 满 30 张阶段小结弹窗
-
-    private var sprintMilestoneSheet: some View {
-        ZStack {
-            NordicCanvasBackground()
-
-            VStack(spacing: 20) {
-                ZStack {
-                    Circle()
-                        .fill(PPTheme.accentBlue.opacity(0.12))
-                        .frame(width: 72, height: 72)
-                    Image(systemName: "sparkles")
-                        .font(.title)
-                        .foregroundColor(PPTheme.accentBlue)
-                }
-                .padding(.top, 24)
-                .accessibilityHidden(true)
-
-                Text("已挑完一组 30 张照片")
-                    .font(.title3.weight(.bold))
-                    .foregroundColor(PPTheme.textPrimary)
-
-                Text("本轮累计看了 \(session.sprintStepCount) 张，待删清单里共有 \(ledger.stagedTrash.count) 张照片（预计可腾出 **\(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))**）。")
-                    .font(.subheadline)
-                    .foregroundColor(PPTheme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 26)
-
-                VStack(spacing: 12) {
-                    Button {
-                        session.showSprintMilestone = false
-                    } label: {
-                        Text("继续挑下一组 30 张")
-                            .font(.body.weight(.semibold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(PPTheme.accentBlue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                    .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 16))
-
-                    if ledger.stagedTrash.count > 0 {
-                        Button {
-                            session.showSprintMilestone = false
-                            onJumpToTrash()
-                        } label: {
-                            Text("先去待删清单清理空间")
-                                .font(.body.weight(.semibold))
-                                .foregroundColor(PPTheme.accentBlue)
-                                .frame(maxWidth: .infinity, minHeight: 50)
-                                .background(PPTheme.accentBlue.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        }
-                        .buttonStyle(NordicPrimaryButtonStyle(cornerRadius: 16))
-                    }
-                }
-                .padding(.horizontal, 24)
-                Spacer()
-            }
         }
     }
 }

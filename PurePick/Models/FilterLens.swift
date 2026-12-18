@@ -17,17 +17,17 @@ enum FilterLens: String, CaseIterable, Identifiable, Sendable {
         case .screenshotsOnly: return "手机截图"
         case .videosAndHighMP: return "视频与大图"
         case .livePhotosOnly: return "实况照片"
-        case .randomSprint30: return "随机挑 30 张"
+        case .randomSprint30: return "随机挑照片"
         }
     }
 
     var subtitle: String {
         switch self {
         case .allUnreviewed: return "按拍摄时间一张张挑选"
-        case .screenshotsOnly: return "集中清理临时截图防漏删"
+        case .screenshotsOnly: return "查看或一键清理全部截图"
         case .videosAndHighMP: return "优先清理最占空间的大文件"
         case .livePhotosOnly: return "点按播放动态画面与声音"
-        case .randomSprint30: return "碎片时间随手轻松整理一组"
+        case .randomSprint30: return "打乱时间顺序随手轻松挑选"
         }
     }
 

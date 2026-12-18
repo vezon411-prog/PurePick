@@ -208,6 +208,20 @@ final class PhotoLibraryService: NSObject, ObservableObject {
             fetchOptions.includeHiddenAssets = false
             fetchOptions.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]
 
+            // 同步读取 iOS 系统“截屏”智能相册，确保 100% 识别所有系统截图
+            var screenshotAlbumIDs = Set<String>()
+            let screenshotCollections = PHAssetCollection.fetchAssetCollections(
+                with: .smartAlbum,
+                subtype: .smartAlbumScreenshots,
+                options: nil
+            )
+            screenshotCollections.enumerateObjects { collection, _, _ in
+                let shots = PHAsset.fetchAssets(in: collection, options: nil)
+                shots.enumerateObjects { shotAsset, _, _ in
+                    screenshotAlbumIDs.insert(shotAsset.localIdentifier)
+                }
+            }
+
             let result = PHAsset.fetchAssets(with: fetchOptions)
             var stubs: [AssetStub] = []
             stubs.reserveCapacity(result.count)
@@ -229,7 +243,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
                 let kind: MediaKind
                 if asset.mediaType == .video {
                     kind = .video
-                } else if asset.mediaSubtypes.contains(.photoScreenshot) {
+                } else if asset.mediaSubtypes.contains(.photoScreenshot) || screenshotAlbumIDs.contains(id) {
                     kind = .screenshot
                 } else if asset.mediaSubtypes.contains(.photoLive) {
                     kind = .livePhoto
@@ -337,6 +351,38 @@ final class PhotoLibraryService: NSObject, ObservableObject {
 
     func asset(for id: String) -> PHAsset? {
         assetsByID[id]
+    }
+
+    // MARK: - 系统截图快速查询与零卡顿体积估算
+
+    func systemScreenshotStubs(excludeFavorites: Bool = true) -> [AssetStub] {
+        allStubs.filter { stub in
+            guard stub.mediaKind == .screenshot else { return false }
+            if excludeFavorites && stub.isFavorite { return false }
+            return true
+        }
+    }
+
+    nonisolated static func fastEstimatedBytes(for stubs: [AssetStub]) -> Int64 {
+        stubs.reduce(Int64(0)) { partial, stub in
+            let pxBytes = max(180_000, (Int64(max(1, stub.pixelWidth)) * Int64(max(1, stub.pixelHeight))) / 3)
+            return partial + pxBytes
+        }
+    }
+
+    func computeExactBytesByID(for assetIDs: [String]) async -> [String: Int64] {
+        let matchedAssets: [(String, PHAsset)] = assetIDs.compactMap { id in
+            guard let a = assetsByID[id] else { return nil }
+            return (id, a)
+        }
+        return await Task.detached(priority: .userInitiated) {
+            var map: [String: Int64] = [:]
+            map.reserveCapacity(matchedAssets.count)
+            for (id, phAsset) in matchedAssets {
+                map[id] = AssetXRayAnalyzer.quickEstimatedBytes(for: phAsset)
+            }
+            return map
+        }.value
     }
 
     // MARK: - 滑动窗口预热与防串图渐进式图片加载
