@@ -116,9 +116,9 @@ struct SwipeDeckView: View {
                     emptyOrCompletedStateView
                 }
             }
-            .padding(.bottom, 10)
+            .padding(.bottom, isEmbeddedInTab ? 14 : 10)
         }
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             session.reconcileQueueWithLedger()
         }
@@ -209,7 +209,7 @@ struct SwipeDeckView: View {
             .disabled(ledger.undoStack.isEmpty || transitioningAssetID != nil)
         }
         .padding(.horizontal, 16)
-        .padding(.top, 6)
+        .padding(.top, 10)
     }
 
     // MARK: - 四向拖拽手势判定（含防连跳资产 ID 互斥锁）
@@ -542,41 +542,39 @@ private struct SingleAssetStageCard: View {
                             triggerLivePhotoPlayback()
                         } label: {
                             Label("实况 · 点按播放", systemImage: "livephoto.play")
-                                .font(.caption2.weight(.medium))
+                                .font(.caption2.weight(.semibold))
                                 .foregroundColor(PPTheme.textPrimary)
                                 .padding(.horizontal, 11)
                                 .padding(.vertical, 6)
-                                .background(.ultraThinMaterial, in: Capsule())
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.6))
+                                .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.24)
                         }
                     } else {
                         Label(stub.mediaKind.badgeTitle, systemImage: stub.mediaKind.systemIcon)
                             .font(.caption2.weight(.medium))
-                            .foregroundColor(PPTheme.textPrimary.opacity(0.9))
+                            .foregroundColor(PPTheme.textPrimary)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+                            .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
                     }
 
                     if let dur = stub.durationBadge {
                         Text(dur)
-                            .font(.caption2.monospacedDigit().weight(.medium))
+                            .font(.caption2.monospacedDigit().weight(.semibold))
                             .foregroundColor(PPTheme.textPrimary)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 5)
-                            .background(.ultraThinMaterial, in: Capsule())
+                            .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
                     }
 
                     Spacer()
 
                     if let cp = cloudProgress, cp < 0.99 {
                         Text("iCloud \(Int(cp * 100))%")
-                            .font(.caption2.monospacedDigit())
+                            .font(.caption2.monospacedDigit().weight(.medium))
                             .foregroundColor(PPTheme.frostBlue)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 5)
-                            .background(.ultraThinMaterial, in: Capsule())
+                            .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
                     }
 
                     if stub.isFavorite {
@@ -584,7 +582,7 @@ private struct SingleAssetStageCard: View {
                             .font(.system(size: 13))
                             .foregroundColor(PPTheme.trashRose)
                             .padding(8)
-                            .background(.ultraThinMaterial, in: Circle())
+                            .photoOverlayFrost(cornerRadius: 18, rimOpacity: 0.20)
                     }
                 }
                 .padding(14)
@@ -660,11 +658,7 @@ private struct SingleAssetStageCard: View {
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6)
-        )
+        .photoOverlayFrost(cornerRadius: 15, rimOpacity: 0.20)
     }
 
     private func loadVisualContent(for targetID: String) {
@@ -721,10 +715,10 @@ private struct IntentBadgeView: View {
         .foregroundColor(color)
         .padding(.horizontal, 20)
         .padding(.vertical, 11)
-        .background(.ultraThinMaterial, in: Capsule())
+        .photoOverlayFrost(cornerRadius: 24, rimOpacity: 0.28)
         .overlay(
             Capsule()
-                .strokeBorder(color.opacity(0.65), lineWidth: 1.2)
+                .strokeBorder(color.opacity(0.75), lineWidth: 1.2)
         )
     }
 }

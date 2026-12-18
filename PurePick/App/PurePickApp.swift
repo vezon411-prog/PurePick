@@ -6,6 +6,10 @@ struct PurePickApp: App {
     @StateObject private var ledger = DecisionLedgerStore()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        PPTheme.configureSystemBarsOnce()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootTabView(library: library, ledger: ledger)

@@ -140,18 +140,16 @@ private struct IceboxGridCell: View {
                 AsyncThumbnailSquare(assetID: entry.assetID, library: library, size: geo.size.width)
 
                 Text(entry.remainingText(at: now))
-                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
                     .foregroundColor(unlocked ? Color(red: 0.05, green: 0.07, blue: 0.10) : PPTheme.textPrimary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 5)
-                    .background {
-                        if unlocked {
-                            PPTheme.iceSilver
-                        } else {
-                            Rectangle().fill(.ultraThinMaterial)
-                        }
-                    }
+                    .background(
+                        unlocked
+                            ? PPTheme.iceSilver
+                            : Color(red: 0.04, green: 0.06, blue: 0.09).opacity(0.82)
+                    )
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .onTapGesture {

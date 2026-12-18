@@ -13,11 +13,13 @@ struct SyncZoomImageView: View {
     @State private var requestID: PHImageRequestID?
     @State private var gestureBaseScale: CGFloat = 1.0
     @State private var gestureBaseOffset: CGSize = .zero
+    @State private var isPinchingLocal: Bool = false
+    @State private var isDraggingLocal: Bool = false
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Color(red: 0.06, green: 0.07, blue: 0.10)
+                Color(red: 0.05, green: 0.07, blue: 0.10)
 
                 if let image {
                     Image(uiImage: image)
@@ -30,7 +32,7 @@ struct SyncZoomImageView: View {
                         )
                 } else {
                     ProgressView()
-                        .tint(.white.opacity(0.7))
+                        .tint(PPTheme.iceSilver.opacity(0.75))
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -40,14 +42,25 @@ struct SyncZoomImageView: View {
                 SimultaneousGesture(
                     MagnificationGesture()
                         .onChanged { value in
+                            isPinchingLocal = true
                             let proposed = gestureBaseScale * value
-                            scale = min(max(1.0, proposed), 5.0)
-                            if scale <= 1.02 {
+                            let clamped = min(max(1.0, proposed), 5.0)
+                            scale = clamped
+                            if clamped <= 1.02 {
                                 normalizedOffset = .zero
+                                gestureBaseOffset = .zero
+                            } else {
+                                let maxNorm = (clamped - 1.0) * 0.48
+                                normalizedOffset = CGSize(
+                                    width: min(max(normalizedOffset.width, -maxNorm), maxNorm),
+                                    height: min(max(normalizedOffset.height, -maxNorm), maxNorm)
+                                )
                             }
                         }
                         .onEnded { _ in
+                            isPinchingLocal = false
                             gestureBaseScale = scale
+                            gestureBaseOffset = normalizedOffset
                             if scale <= 1.02 {
                                 withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
                                     scale = 1.0
@@ -60,7 +73,8 @@ struct SyncZoomImageView: View {
                     DragGesture(minimumDistance: 8)
                         .onChanged { drag in
                             guard scale > 1.05, geo.size.width > 1, geo.size.height > 1 else { return }
-                            let maxNorm = (scale - 1.0) * 0.45
+                            isDraggingLocal = true
+                            let maxNorm = (scale - 1.0) * 0.48
                             let nx = gestureBaseOffset.width + (drag.translation.width / geo.size.width)
                             let ny = gestureBaseOffset.height + (drag.translation.height / geo.size.height)
                             normalizedOffset = CGSize(
@@ -69,6 +83,7 @@ struct SyncZoomImageView: View {
                             )
                         }
                         .onEnded { _ in
+                            isDraggingLocal = false
                             gestureBaseOffset = normalizedOffset
                         }
                 )
@@ -88,9 +103,17 @@ struct SyncZoomImageView: View {
             }
         }
         .onChange(of: scale) { newScale in
-            if newScale == 1.0 {
+            if !isPinchingLocal {
+                gestureBaseScale = newScale
+            }
+            if newScale <= 1.001 {
                 gestureBaseScale = 1.0
                 gestureBaseOffset = .zero
+            }
+        }
+        .onChange(of: normalizedOffset) { newOffset in
+            if !isDraggingLocal {
+                gestureBaseOffset = newOffset
             }
         }
         .task(id: assetID) {

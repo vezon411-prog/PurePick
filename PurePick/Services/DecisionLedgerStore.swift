@@ -148,6 +148,20 @@ final class DecisionLedgerStore: ObservableObject {
         scheduleSave()
     }
 
+    /// 批量恢复暂存箱全部照片（单次发布状态更新，避免多图循环重绘卡顿）
+    func rescueAllFromTrash(markAsKept: Bool) {
+        guard !stagedTrash.isEmpty else { return }
+        let allIDs = Array(stagedTrash.keys)
+        stagedTrash.removeAll()
+        if markAsKept {
+            keptIDs.formUnion(allIDs)
+        } else {
+            let decrement = min(stats.totalReviewedCount, allIDs.count)
+            stats.totalReviewedCount -= decrement
+        }
+        scheduleSave()
+    }
+
     func thawFromIcebox(_ assetID: String) {
         guard icebox.removeValue(forKey: assetID) != nil else { return }
         scheduleSave()

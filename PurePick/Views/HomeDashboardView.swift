@@ -325,7 +325,7 @@ struct HomeDashboardView: View {
                                 }
                             }
                             .padding(13)
-                            .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.16)
+                            .matteGlassRow(cornerRadius: 18, rimOpacity: 0.16)
                         }
                         .disabled(unreviewed == 0)
                     }

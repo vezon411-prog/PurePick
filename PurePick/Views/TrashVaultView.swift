@@ -7,6 +7,7 @@ struct TrashVaultView: View {
 
     @State private var inspectingEntry: StagedTrashEntry?
     @State private var isCommittingDelete: Bool = false
+    @State private var showRescueAllConfirm: Bool = false
     @State private var alertMessage: String?
 
     private let gridColumns = [
@@ -54,16 +55,27 @@ struct TrashVaultView: View {
                 if !ledger.stagedTrash.isEmpty {
                     ToolbarItem(placement: .navigationBarTrailing) {
                         Button("全部恢复") {
-                            let allIDs = Array(ledger.stagedTrash.keys)
-                            for id in allIDs {
-                                ledger.rescueFromTrash(id, markAsKept: false)
-                            }
-                            HapticEngine.shared.undoTriggered()
+                            showRescueAllConfirm = true
                         }
                         .font(.subheadline)
                         .foregroundColor(PPTheme.iceSilver)
                     }
                 }
+            }
+            .confirmationDialog(
+                "处理暂存箱中的 \(ledger.stagedTrash.count) 张照片",
+                isPresented: $showRescueAllConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("全部恢复并标记为保留") {
+                    HapticEngine.shared.keepConfirmed()
+                    ledger.rescueAllFromTrash(markAsKept: true)
+                }
+                Button("全部退回待审列表（重新审阅）") {
+                    HapticEngine.shared.undoTriggered()
+                    ledger.rescueAllFromTrash(markAsKept: false)
+                }
+                Button("取消", role: .cancel) {}
             }
             .sheet(item: $inspectingEntry) { entry in
                 StagedItemPreviewSheet(
@@ -199,8 +211,18 @@ private struct StagedTrashGridCell: View {
                             .background(PPTheme.iceSilver, in: Capsule())
                     }
                 }
-                .padding(6)
-                .background(.ultraThinMaterial)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 6)
+                .background(
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(0.0),
+                            Color(red: 0.03, green: 0.05, blue: 0.08).opacity(0.84)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }

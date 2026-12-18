@@ -15,18 +15,6 @@ struct RootTabView: View {
 
     @State private var selectedTab: MainTab = .dashboard
 
-    init(library: PhotoLibraryService, ledger: DecisionLedgerStore) {
-        self.library = library
-        self.ledger = ledger
-
-        let tabAppearance = UITabBarAppearance()
-        tabAppearance.configureWithTransparentBackground()
-        tabAppearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
-        tabAppearance.backgroundColor = UIColor(red: 0.05, green: 0.07, blue: 0.10, alpha: 0.72)
-        UITabBar.appearance().standardAppearance = tabAppearance
-        UITabBar.appearance().scrollEdgeAppearance = tabAppearance
-    }
-
     var body: some View {
         Group {
             if library.hasReadAccess {

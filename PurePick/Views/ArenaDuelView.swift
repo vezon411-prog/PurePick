@@ -123,22 +123,21 @@ struct ArenaDuelView: View {
             VStack {
                 HStack {
                     Text(roleTitle)
-                        .font(.caption2.weight(.medium))
+                        .font(.caption2.weight(.semibold))
                         .foregroundColor(PPTheme.textPrimary)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6))
+                        .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.22)
 
                     Spacer()
 
                     if let xray {
                         Text("\(xray.formattedSize) · \(xray.sharpnessHint)")
-                            .font(.caption2.monospacedDigit())
+                            .font(.caption2.monospacedDigit().weight(.medium))
                             .foregroundColor(PPTheme.textPrimary)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(.ultraThinMaterial, in: Capsule())
+                            .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
                     }
                 }
                 .padding(10)
@@ -148,16 +147,13 @@ struct ArenaDuelView: View {
                 Button(action: onPickWinner) {
                     Text(buttonTitle)
                         .font(.caption.weight(.semibold))
-                        .foregroundColor(PPTheme.textPrimary)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 9)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(
-                            Capsule().strokeBorder(accent.opacity(0.55), lineWidth: 1.0)
-                        )
-                        .shadow(color: .black.opacity(0.28), radius: 8, y: 3)
+                        .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                        .background(accent, in: Capsule())
+                        .shadow(color: .black.opacity(0.38), radius: 10, y: 4)
                 }
-                .padding(.bottom, 10)
+                .padding(.bottom, 12)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -215,21 +211,21 @@ struct ArenaDuelView: View {
                 VStack {
                     HStack {
                         Text("最后 1 张候选 · 请确认去留")
-                            .font(.caption2.weight(.medium))
+                            .font(.caption2.weight(.semibold))
                             .foregroundColor(PPTheme.textPrimary)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 5)
-                            .background(.ultraThinMaterial, in: Capsule())
+                            .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.22)
 
                         Spacer()
 
                         if let xray = vm.championXRay {
                             Text("\(xray.formattedSize) · \(xray.sharpnessHint)")
-                                .font(.caption2.monospacedDigit())
+                                .font(.caption2.monospacedDigit().weight(.medium))
                                 .foregroundColor(PPTheme.textPrimary)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background(.ultraThinMaterial, in: Capsule())
+                                .photoOverlayFrost(cornerRadius: 20, rimOpacity: 0.18)
                         }
                     }
                     .padding(12)
