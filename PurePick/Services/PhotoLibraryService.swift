@@ -257,7 +257,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     @discardableResult
     func requestProgressiveImage(
         for assetID: String,
-        targetSize: CGSize = PhotoLibraryService.optimalDisplayTargetSize,
+        targetSize: CGSize? = nil,
         onCloudProgress: ((Double) -> Void)? = nil,
         onResult: @escaping (UIImage?, Bool) -> Void
     ) -> PHImageRequestID? {
@@ -265,6 +265,8 @@ final class PhotoLibraryService: NSObject, ObservableObject {
             onResult(nil, false)
             return nil
         }
+
+        let resolvedTargetSize = targetSize ?? Self.optimalDisplayTargetSize
 
         let options = PHImageRequestOptions()
         options.deliveryMode = .opportunistic
@@ -278,7 +280,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
 
         return cachingManager.requestImage(
             for: phAsset,
-            targetSize: targetSize,
+            targetSize: resolvedTargetSize,
             contentMode: .aspectFit,
             options: options
         ) { image, info in

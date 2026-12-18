@@ -89,14 +89,13 @@ struct InlineVideoPreviewView: View {
                 guard !Task.isCancelled else { return }
                 let avPlayer = AVPlayer(playerItem: item)
                 avPlayer.isMuted = isMuted
-                weak var weakPlayer = avPlayer
                 self.loopObserver = NotificationCenter.default.addObserver(
                     forName: .AVPlayerItemDidPlayToEndTime,
                     object: item,
                     queue: .main
-                ) { _ in
-                    weakPlayer?.seek(to: .zero)
-                    weakPlayer?.play()
+                ) { [weak avPlayer] _ in
+                    avPlayer?.seek(to: .zero)
+                    avPlayer?.play()
                 }
                 self.player = avPlayer
                 self.isLoading = false
