@@ -1,0 +1,39 @@
+workflows:
+  build-purepick-unsigned-ipa:
+    name: Build PurePick Unsigned IPA
+    max_build_duration: 20
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Compile Unsigned Release iOS App
+        script: |
+          set -e
+          if command -v xcodegen >/dev/null 2>&1; then
+            xcodegen generate
+          fi
+          xcodebuild clean build \
+            -project PurePick.xcodeproj \
+            -scheme PurePick \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+      - name: Package Standard PurePick-Unsigned.ipa
+        script: |
+          set -e
+          APP_PATH="build/Build/Products/Release-iphoneos/PurePick.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Error: PurePick.app not found at $APP_PATH"
+            exit 1
+          fi
+          rm -rf Payload PurePick-Unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/PurePick.app
+          zip -qry PurePick-Unsigned.ipa Payload
+          ls -lh PurePick-Unsigned.ipa
+    artifacts:
+      - PurePick-Unsigned.ipa
