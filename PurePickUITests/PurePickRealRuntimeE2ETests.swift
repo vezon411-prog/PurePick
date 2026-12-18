@@ -156,19 +156,6 @@ final class PurePickRealRuntimeE2ETests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["相册整理"].waitForExistence(timeout: 10.0))
 
-        // 0. 校验首页“系统截图一键删除”卡片真实渲染（如当前模拟器相册识别到系统截图则实测唤起一键删除菜单并取消以保留后续用例素材）
-        XCTAssertTrue(app.staticTexts["系统截图一键删除"].waitForExistence(timeout: 5.0))
-        let quickScreenshotBtn = app.buttons["screenshot_quick_delete_btn"]
-        XCTAssertTrue(quickScreenshotBtn.exists)
-        if quickScreenshotBtn.isEnabled {
-            quickScreenshotBtn.tap()
-            let cancelSheetBtn = app.buttons["取消"]
-            if cancelSheetBtn.waitForExistence(timeout: 4.0) {
-                saveEvidenceScreenshot("03b_screenshot_one_click_delete_dialog")
-                cancelSheetBtn.tap()
-            }
-        }
-
         // 1. 打开“设置与权限”实测外观与权限面板
         let settingsBtn = app.buttons["dashboard_settings_btn"]
         XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5.0) && settingsBtn.isHittable)
@@ -254,6 +241,33 @@ final class PurePickRealRuntimeE2ETests: XCTestCase {
         if app.alerts.firstMatch.waitForExistence(timeout: 3.0) {
             app.alerts.firstMatch.buttons.firstMatch.tap()
         }
+
+        // 6. 切回“首页”真实执行“系统截图一键删除”全链路闭环（点击一键删除 -> 直接删除全部系统截图 -> SpringBoard 确认删除 -> 验证清零）
+        app.tabBars.buttons["首页"].tap()
+        XCTAssertTrue(app.staticTexts["系统截图一键删除"].waitForExistence(timeout: 5.0))
+        let quickScreenshotBtn = app.buttons["screenshot_quick_delete_btn"]
+        XCTAssertTrue(quickScreenshotBtn.waitForExistence(timeout: 5.0) && quickScreenshotBtn.isEnabled)
+        quickScreenshotBtn.tap()
+
+        let directDeleteScreenshotsBtn = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS '直接删除全部系统截图'")
+        ).firstMatch
+        XCTAssertTrue(directDeleteScreenshotsBtn.waitForExistence(timeout: 5.0))
+        saveEvidenceScreenshot("10b_screenshot_one_click_delete_menu")
+        directDeleteScreenshotsBtn.tap()
+
+        sleep(1)
+        XCTAssertTrue(
+            waitAndGrantSystemPermission(preferFullPhotoAccess: false, timeout: 10.0),
+            "Failed to confirm iOS system deletion alert for screenshots!"
+        )
+        sleep(1)
+        if app.alerts.firstMatch.waitForExistence(timeout: 4.0) {
+            app.alerts.firstMatch.buttons.firstMatch.tap()
+        }
+        sleep(1)
+        saveEvidenceScreenshot("10c_screenshots_deleted_clean_state")
+        XCTAssertFalse(quickScreenshotBtn.isEnabled, "All system screenshots should be deleted after one-click clean!")
     }
 
     // MARK: - 第三轮真实环境实测：强杀进程冷重启持久化 + 重选已保留照片跨 Tab 即时同步
