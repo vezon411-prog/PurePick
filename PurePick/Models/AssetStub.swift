@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// 媒体细分形态（纯值类型，避免跨线程桥接风险）
+/// 媒体细分形态（纯值类型，跨线程安全）
 enum MediaKind: String, Codable, Hashable, Sendable {
     case photo
     case livePhoto
@@ -11,7 +11,7 @@ enum MediaKind: String, Codable, Hashable, Sendable {
     var badgeTitle: String {
         switch self {
         case .photo: return "照片"
-        case .livePhoto: return "实况 Live"
+        case .livePhoto: return "实况"
         case .screenshot: return "截图"
         case .video: return "视频"
         }
@@ -21,7 +21,7 @@ enum MediaKind: String, Codable, Hashable, Sendable {
         switch self {
         case .photo: return "photo"
         case .livePhoto: return "livephoto"
-        case .screenshot: return "rectangle.dashed.and.paperclip"
+        case .screenshot: return "rectangle.dashed"
         case .video: return "video.fill"
         }
     }
@@ -29,7 +29,7 @@ enum MediaKind: String, Codable, Hashable, Sendable {
 
 /// 轻量级相册资产存根：启动时毫秒级构建，不持有大图或阻塞 I/O
 struct AssetStub: Identifiable, Hashable, Sendable {
-    let id: String // PHAsset.localIdentifier
+    let id: String
     let creationDate: Date
     let year: Int
     let month: Int
@@ -42,7 +42,7 @@ struct AssetStub: Identifiable, Hashable, Sendable {
     let isHDR: Bool
 
     var megapixels: Double {
-        Double(pixelWidth * pixelHeight) / 1_000_000.0
+        Double(Int64(pixelWidth) * Int64(pixelHeight)) / 1_000_000.0
     }
 
     var resolutionBadge: String {
@@ -58,17 +58,26 @@ struct AssetStub: Identifiable, Hashable, Sendable {
         mediaKind == .video || megapixels >= 20.0
     }
 
-    var aspectRatio: CGFloat {
-        guard pixelHeight > 0 else { return 1.0 }
-        return CGFloat(pixelWidth) / CGFloat(pixelHeight)
-    }
-
     var durationBadge: String? {
         guard mediaKind == .video, duration > 0 else { return nil }
         let totalSeconds = Int(duration.rounded())
-        let minutes = totalSeconds / 60
-        let seconds = totalSeconds % 60
-        return String(format: "%d:%02d", minutes, seconds)
+        return String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+
+    func withFavorite(_ newValue: Bool) -> AssetStub {
+        AssetStub(
+            id: id,
+            creationDate: creationDate,
+            year: year,
+            month: month,
+            yearMonthKey: yearMonthKey,
+            mediaKind: mediaKind,
+            pixelWidth: pixelWidth,
+            pixelHeight: pixelHeight,
+            duration: duration,
+            isFavorite: newValue,
+            isHDR: isHDR
+        )
     }
 
     fileprivate static let formatterLock = NSLock()
@@ -93,7 +102,7 @@ struct AssetStub: Identifiable, Hashable, Sendable {
     }
 }
 
-/// 同刻连拍簇：仅用于触发人工同步缩放擂台比选，绝不用于自动批量删除
+/// 同刻连拍簇：仅用于触发人工同步缩放比选，绝不用于自动批量删除
 struct MomentCluster: Identifiable, Hashable, Sendable {
     let id: String
     let assets: [AssetStub]
@@ -109,12 +118,12 @@ struct MomentCluster: Identifiable, Hashable, Sendable {
     }
 }
 
-/// 端侧焦点与体积 X-Ray 透视报告（仅辅助肉眼判断）
+/// 端侧焦点与体积透视报告（仅辅助肉眼判断）
 struct AssetXRayReport: Equatable, Sendable {
     let assetID: String
     let fileSizeBytes: Int64
-    let sharpnessScore: Int // 0...100 端侧边缘梯度清晰度参考分
-    let formatBadge: String // HEIC / JPEG / RAW / MOV / PNG
+    let sharpnessScore: Int
+    let formatBadge: String
 
     var isHeavyFile: Bool {
         fileSizeBytes >= 10 * 1024 * 1024
@@ -126,7 +135,7 @@ struct AssetXRayReport: Equatable, Sendable {
 
     var sharpnessHint: String {
         if sharpnessScore >= 72 {
-            return "焦点锐利 (\(sharpnessScore))"
+            return "清晰锐利 (\(sharpnessScore))"
         } else if sharpnessScore >= 42 {
             return "清晰正常 (\(sharpnessScore))"
         } else {
@@ -144,8 +153,7 @@ enum ByteFormatterUtil {
         } else if mb >= 1.0 {
             return String(format: "%.1f MB", mb)
         } else {
-            let kb = max(1, Int(Double(bytes) / 1024.0))
-            return "\(kb) KB"
+            return "\(max(1, Int(Double(bytes) / 1024.0))) KB"
         }
     }
 }

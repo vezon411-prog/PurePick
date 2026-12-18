@@ -40,6 +40,7 @@ final class ArenaDuelViewModel: ObservableObject {
     }
 
     private var historyStack: [ArenaStepSnapshot] = []
+    private var pairXRayTask: Task<Void, Never>?
 
     var canUndo: Bool { !historyStack.isEmpty }
 
@@ -285,21 +286,24 @@ final class ArenaDuelViewModel: ObservableObject {
     }
 
     private func refreshPairXRay() {
+        pairXRayTask?.cancel()
         let champID = champion?.id
         let challID = challenger?.id
         championXRay = nil
         challengerXRay = nil
 
-        Task { [weak self] in
+        pairXRayTask = Task { [weak self] in
             guard let self else { return }
             if let champID, let asset = self.library.asset(for: champID) {
                 let report = await AssetXRayAnalyzer.shared.analyze(asset: asset)
+                guard !Task.isCancelled else { return }
                 if self.champion?.id == champID {
                     self.championXRay = report
                 }
             }
             if let challID, let asset = self.library.asset(for: challID) {
                 let report = await AssetXRayAnalyzer.shared.analyze(asset: asset)
+                guard !Task.isCancelled else { return }
                 if self.challenger?.id == challID {
                     self.challengerXRay = report
                 }

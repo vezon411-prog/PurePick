@@ -59,6 +59,7 @@ struct TrashVaultView: View {
                         }
                         .font(.subheadline)
                         .foregroundColor(PPTheme.iceSilver)
+                        .frame(minWidth: 44, minHeight: 44)
                     }
                 }
             }
@@ -102,6 +103,7 @@ struct TrashVaultView: View {
         HStack(spacing: 10) {
             Image(systemName: "shield.lefthalf.filled")
                 .foregroundColor(PPTheme.frostBlue)
+                .accessibilityHidden(true)
             Text("点按照片可放大复核，点“恢复”即刻留存。确认清理后将移入 iPhone 系统“最近删除”（仍保留 30 天）。")
                 .font(.caption2)
                 .foregroundColor(PPTheme.textSecondary)
@@ -120,14 +122,13 @@ struct TrashVaultView: View {
                     ProgressView().tint(.white)
                 } else {
                     Image(systemName: "trash")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                 }
                 Text("确认移入最近删除（\(ledger.stagedTrash.count) 张 · \(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))）")
                     .font(.subheadline.weight(.semibold))
             }
             .foregroundColor(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .background(PPTheme.trashRose.opacity(0.88), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -138,14 +139,16 @@ struct TrashVaultView: View {
         .disabled(isCommittingDelete)
         .padding(.horizontal, 16)
         .padding(.bottom, 14)
+        .accessibilityHint("调用 iOS 系统相册授权弹窗，将暂存箱照片统一移入系统最近删除")
     }
 
     private var emptyVaultView: some View {
         VStack(spacing: 14) {
             Spacer()
             Image(systemName: "archivebox")
-                .font(.system(size: 44, weight: .light))
+                .font(.largeTitle.weight(.light))
                 .foregroundColor(PPTheme.textMuted)
+                .accessibilityHidden(true)
             Text("暂存箱为空")
                 .font(.headline)
                 .foregroundColor(PPTheme.textPrimary)
@@ -190,34 +193,41 @@ private struct StagedTrashGridCell: View {
     let onRescue: () -> Void
 
     var body: some View {
+        let formattedSize = ByteFormatterUtil.format(bytes: entry.estimatedBytes)
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
-                AsyncThumbnailSquare(assetID: entry.assetID, library: library, size: geo.size.width)
-                    .onTapGesture {
-                        onInspect()
-                    }
+                Button(action: onInspect) {
+                    AsyncThumbnailSquare(assetID: entry.assetID, library: library, size: geo.size.width)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("暂存待删照片，大小 \(formattedSize)，点按放大复核")
 
-                HStack {
-                    Text(ByteFormatterUtil.format(bytes: entry.estimatedBytes))
-                        .font(.system(size: 10, weight: .medium).monospacedDigit())
+                HStack(spacing: 4) {
+                    Text(formattedSize)
+                        .font(.caption2.weight(.medium).monospacedDigit())
                         .foregroundColor(PPTheme.textPrimary)
-                    Spacer()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer(minLength: 2)
                     Button(action: onRescue) {
                         Text("恢复")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.caption2.weight(.semibold))
                             .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
                             .background(PPTheme.iceSilver, in: Capsule())
                     }
+                    .frame(minWidth: 44, minHeight: 36, alignment: .trailing)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("恢复这张 \(formattedSize) 的照片并标记保留")
                 }
                 .padding(.horizontal, 7)
-                .padding(.vertical, 6)
+                .padding(.vertical, 5)
                 .background(
                     LinearGradient(
                         colors: [
                             Color.black.opacity(0.0),
-                            Color(red: 0.03, green: 0.05, blue: 0.08).opacity(0.84)
+                            Color(red: 0.03, green: 0.05, blue: 0.08).opacity(0.86)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -266,8 +276,7 @@ private struct StagedItemPreviewSheet: View {
                         Label("恢复并保留此照片", systemImage: "arrow.uturn.backward")
                             .font(.headline)
                             .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 15)
+                            .frame(maxWidth: .infinity, minHeight: 50)
                             .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .padding(.horizontal, 20)
@@ -280,6 +289,7 @@ private struct StagedItemPreviewSheet: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("关闭") { dismiss() }
                         .foregroundColor(PPTheme.iceSilver)
+                        .frame(minWidth: 44, minHeight: 44)
                 }
             }
         }

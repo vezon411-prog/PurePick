@@ -17,15 +17,21 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>留帧 PurePick 使用面容 ID 保护您的私密相册整理空间与暂存箱，所有生物识别验证均由 iOS 安全隔区在本地完成。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>留帧 PurePick 需要相册写入权限，以便收藏您喜爱的照片，或在您二次确认后将待清理照片移入系统“最近删除”。</string>
+	<string>留帧 PurePick 需要相册写入权限，以便收藏您喜爱的照片，或在您二次核对确认后将待清理照片移入系统“最近删除”。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>留帧 PurePick 需要访问您的相册，以便您在手机本地逐张自主审阅照片、使用同刻擂台对比细节并管理存储空间。所有分析 100% 离线在端侧运行，绝不上传任何照片。</string>
+	<string>留帧 PurePick 访问您的本地相册，以便您逐张自主审阅去留、使用双图同步缩放对比连拍细节并释放存储空间。所有分析 100% 在手机本地离线完成，绝不上传任何照片。</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

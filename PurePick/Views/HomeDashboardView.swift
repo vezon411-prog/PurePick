@@ -2,29 +2,68 @@ import SwiftUI
 import Photos
 import UIKit
 
+/// 单次 O(N) 聚合的首页仪表盘快照，避免 SwiftUI body 重绘时重复进行 6 次全量数组扫描
+private struct DashboardSummary {
+    var unreviewedTotal: Int = 0
+    var screenshotsCount: Int = 0
+    var highMPOrVideoCount: Int = 0
+    var livePhotosCount: Int = 0
+    var unreviewedByMonth: [String: Int] = [:]
+    var pendingClusters: [MomentCluster] = []
+
+    func count(for lens: FilterLens) -> Int {
+        switch lens {
+        case .allUnreviewed:
+            return unreviewedTotal
+        case .screenshotsOnly:
+            return screenshotsCount
+        case .videosAndHighMP:
+            return highMPOrVideoCount
+        case .livePhotosOnly:
+            return livePhotosCount
+        case .randomSprint30:
+            return min(30, unreviewedTotal)
+        }
+    }
+}
+
 struct HomeDashboardView: View {
     @ObservedObject var library: PhotoLibraryService
     @ObservedObject var ledger: DecisionLedgerStore
+    @ObservedObject var permissions: DevicePermissionManager
     @Binding var selectedTab: MainTab
 
     @State private var presentedScope: SessionScope?
     @State private var selectedArenaCluster: MomentCluster?
+    @State private var showSettingsSheet: Bool = false
 
-    private var unreviewedTotalCount: Int {
-        library.allStubs.reduce(0) { count, stub in
-            count + (ledger.isUnreviewed(stub.id) ? 1 : 0)
+    /// 单趟线性聚合所有未审计数与连拍簇（数千张相册 120Hz 零掉帧）
+    private func makeSummary() -> DashboardSummary {
+        var summary = DashboardSummary()
+        for stub in library.allStubs where ledger.isUnreviewed(stub.id) {
+            summary.unreviewedTotal += 1
+            summary.unreviewedByMonth[stub.yearMonthKey, default: 0] += 1
+            if stub.mediaKind == .screenshot {
+                summary.screenshotsCount += 1
+            }
+            if stub.isHighPixelOrVideo {
+                summary.highMPOrVideoCount += 1
+            }
+            if stub.mediaKind == .livePhoto {
+                summary.livePhotosCount += 1
+            }
         }
-    }
-
-    private var pendingMomentClusters: [MomentCluster] {
-        library.momentClusters.compactMap { cluster in
+        summary.pendingClusters = library.momentClusters.compactMap { cluster in
             let remaining = cluster.assets.filter { ledger.isUnreviewed($0.id) }
             guard remaining.count >= 2 else { return nil }
             return MomentCluster(id: cluster.id, assets: remaining, startDate: cluster.startDate)
         }
+        return summary
     }
 
     var body: some View {
+        let summary = makeSummary()
+
         NavigationStack {
             ZStack {
                 NordicCanvasBackground()
@@ -35,15 +74,15 @@ struct HomeDashboardView: View {
                             limitedAccessBanner
                         }
 
-                        heroStatsCard
+                        heroStatsCard(unreviewedTotal: summary.unreviewedTotal)
 
-                        lensSection
+                        lensSection(summary: summary)
 
-                        if !pendingMomentClusters.isEmpty {
-                            momentArenaSection
+                        if !summary.pendingClusters.isEmpty {
+                            momentArenaSection(clusters: summary.pendingClusters)
                         }
 
-                        monthSlicesSection
+                        monthSlicesSection(unreviewedByMonth: summary.unreviewedByMonth)
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 10)
@@ -52,20 +91,41 @@ struct HomeDashboardView: View {
             }
             .navigationTitle("留帧")
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     if library.isIndexing {
                         ProgressView()
                             .tint(PPTheme.iceSilver)
+                            .frame(width: 44, height: 44)
+                            .accessibilityLabel("正在读取本地相册索引")
                     } else {
                         Button {
                             Task { await library.reloadLibraryIndex() }
                         } label: {
                             Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(.callout.weight(.medium))
                                 .foregroundColor(PPTheme.textSecondary)
+                                .frame(minWidth: 44, minHeight: 44)
                         }
+                        .accessibilityLabel("刷新本地相册索引")
                     }
+
+                    Button {
+                        showSettingsSheet = true
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.callout.weight(.medium))
+                            .foregroundColor(PPTheme.iceSilver)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel("打开权限与设置中心")
                 }
+            }
+            .sheet(isPresented: $showSettingsSheet) {
+                PermissionsSettingsSheet(
+                    library: library,
+                    ledger: ledger,
+                    permissions: permissions
+                )
             }
             .fullScreenCover(item: $presentedScope) { scope in
                 NavigationStack {
@@ -73,6 +133,7 @@ struct HomeDashboardView: View {
                         scope: scope,
                         library: library,
                         ledger: ledger,
+                        permissions: permissions,
                         isEmbeddedInTab: false,
                         onJumpToTrash: {
                             presentedScope = nil
@@ -92,8 +153,10 @@ struct HomeDashboardView: View {
     private var limitedAccessBanner: some View {
         HStack(spacing: 12) {
             Image(systemName: "photo.badge.plus")
-                .font(.system(size: 18, weight: .medium))
+                .font(.body.weight(.medium))
                 .foregroundColor(PPTheme.frostBlue)
+                .accessibilityHidden(true)
+
             VStack(alignment: .leading, spacing: 2) {
                 Text("当前仅授权访问部分照片")
                     .font(.caption.weight(.semibold))
@@ -103,14 +166,18 @@ struct HomeDashboardView: View {
                     .foregroundColor(PPTheme.textSecondary)
             }
             Spacer()
-            Button("添加照片") {
+            Button {
                 library.presentLimitedLibraryPicker()
+            } label: {
+                Text("添加照片")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 38)
+                    .background(PPTheme.iceSilver.opacity(0.14), in: Capsule())
+                    .foregroundColor(PPTheme.iceSilver)
             }
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(PPTheme.iceSilver.opacity(0.14), in: Capsule())
-            .foregroundColor(PPTheme.iceSilver)
+            .frame(minWidth: 44, minHeight: 44)
+            .accessibilityHint("打开 iOS 系统照片选择器，向留帧授权更多照片")
         }
         .padding(14)
         .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.18)
@@ -118,7 +185,7 @@ struct HomeDashboardView: View {
 
     // MARK: - 顶部清冷雾面玻璃总览卡
 
-    private var heroStatsCard: some View {
+    private func heroStatsCard(unreviewedTotal: Int) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -126,10 +193,11 @@ struct HomeDashboardView: View {
                         .font(.caption)
                         .foregroundColor(PPTheme.textSecondary)
                     Text(ByteFormatterUtil.format(bytes: ledger.stats.totalFreedBytes))
-                        .font(.system(size: 36, weight: .semibold))
+                        .font(.largeTitle.weight(.semibold))
                         .monospacedDigit()
                         .foregroundColor(PPTheme.textPrimary)
                 }
+                .accessibilityElement(children: .combine)
 
                 Spacer()
 
@@ -147,22 +215,25 @@ struct HomeDashboardView: View {
                                 .foregroundColor(PPTheme.trashRose)
                         }
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 9)
+                        .frame(minHeight: 44)
                         .background(PPTheme.trashRose.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .strokeBorder(PPTheme.trashRose.opacity(0.24), lineWidth: 0.6)
                         )
                     }
+                    .accessibilityLabel("前往暂存箱，当前有 \(ledger.stagedTrash.count) 张待清理，预计可释放 \(ByteFormatterUtil.format(bytes: ledger.stagedTotalBytes))")
                 }
             }
 
             Rectangle()
                 .fill(Color.white.opacity(0.08))
                 .frame(height: 0.6)
+                .accessibilityHidden(true)
 
             HStack {
-                StatMetricItem(title: "待审阅", value: "\(unreviewedTotalCount)")
+                StatMetricItem(title: "待审阅", value: "\(unreviewedTotal)")
                 Spacer()
                 StatMetricItem(title: "已审阅", value: "\(ledger.stats.totalReviewedCount)")
                 Spacer()
@@ -177,7 +248,7 @@ struct HomeDashboardView: View {
 
     // MARK: - 分类筛选入口（干净清晰、一眼明了）
 
-    private var lensSection: some View {
+    private func lensSection(summary: DashboardSummary) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("分类逐张审阅")
@@ -191,14 +262,14 @@ struct HomeDashboardView: View {
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(FilterLens.allCases) { lens in
-                    let count = countForLens(lens)
+                    let count = summary.count(for: lens)
                     Button {
                         presentedScope = .lens(lens)
                     } label: {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
                                 Image(systemName: lens.iconName)
-                                    .font(.system(size: 17, weight: .medium))
+                                    .font(.body.weight(.medium))
                                     .foregroundColor(lens.accentColor)
                                 Spacer()
                                 Text("\(count)")
@@ -220,11 +291,12 @@ struct HomeDashboardView: View {
                             }
                         }
                         .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frostedGlassCard(cornerRadius: 20, rimOpacity: 0.18)
+                        .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+                        .frostedGlassCard(cornerRadius: 20, rimOpacity: 0.18, interactive: true)
                     }
                     .disabled(count == 0)
                     .opacity(count == 0 ? 0.42 : 1.0)
+                    .accessibilityLabel("\(lens.title)，\(lens.subtitle)，共 \(count) 张待审阅")
                 }
             }
         }
@@ -232,21 +304,21 @@ struct HomeDashboardView: View {
 
     // MARK: - 同刻连拍双图对比直达
 
-    private var momentArenaSection: some View {
+    private func momentArenaSection(clusters: [MomentCluster]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("同刻连拍比选")
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(PPTheme.textPrimary)
                 Spacer()
-                Text("\(pendingMomentClusters.count) 组待选")
+                Text("\(clusters.count) 组待选")
                     .font(.caption)
                     .foregroundColor(PPTheme.textSecondary)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    ForEach(pendingMomentClusters.prefix(20)) { cluster in
+                    ForEach(clusters.prefix(20)) { cluster in
                         Button {
                             selectedArenaCluster = cluster
                         } label: {
@@ -265,8 +337,10 @@ struct HomeDashboardView: View {
                                     .foregroundColor(PPTheme.textMuted)
                             }
                             .padding(11)
-                            .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.18)
+                            .frame(minHeight: 68)
+                            .frostedGlassCard(cornerRadius: 18, rimOpacity: 0.18, interactive: true)
                         }
+                        .accessibilityLabel("\(cluster.titleText)，点击进入双图同步放大比选")
                     }
                 }
             }
@@ -275,7 +349,7 @@ struct HomeDashboardView: View {
 
     // MARK: - 按月整理进度
 
-    private var monthSlicesSection: some View {
+    private func monthSlicesSection(unreviewedByMonth: [String: Int]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("按月浏览整理")
                 .font(.subheadline.weight(.semibold))
@@ -289,8 +363,8 @@ struct HomeDashboardView: View {
             } else {
                 LazyVStack(spacing: 10) {
                     ForEach(library.monthSlices) { slice in
-                        let unreviewed = slice.assetIDs.reduce(0) { $0 + (ledger.isUnreviewed($1) ? 1 : 0) }
-                        let reviewed = slice.totalCount - unreviewed
+                        let unreviewed = unreviewedByMonth[slice.id, default: 0]
+                        let reviewed = max(0, slice.totalCount - unreviewed)
                         let progress = slice.totalCount > 0 ? Double(reviewed) / Double(slice.totalCount) : 1.0
 
                         Button {
@@ -325,28 +399,14 @@ struct HomeDashboardView: View {
                                 }
                             }
                             .padding(13)
+                            .frame(minHeight: 72)
                             .matteGlassRow(cornerRadius: 18, rimOpacity: 0.16)
                         }
                         .disabled(unreviewed == 0)
+                        .accessibilityLabel("\(slice.displayTitle)，剩余 \(unreviewed) 张待审阅，共 \(slice.totalCount) 张")
                     }
                 }
             }
-        }
-    }
-
-    private func countForLens(_ lens: FilterLens) -> Int {
-        let unreviewed = library.allStubs.filter { ledger.isUnreviewed($0.id) }
-        switch lens {
-        case .allUnreviewed:
-            return unreviewed.count
-        case .screenshotsOnly:
-            return unreviewed.filter { $0.mediaKind == .screenshot }.count
-        case .videosAndHighMP:
-            return unreviewed.filter { $0.isHighPixelOrVideo }.count
-        case .livePhotosOnly:
-            return unreviewed.filter { $0.mediaKind == .livePhoto }.count
-        case .randomSprint30:
-            return min(30, unreviewed.count)
         }
     }
 }
@@ -364,10 +424,11 @@ private struct StatMetricItem: View {
                 .font(.subheadline.monospacedDigit().weight(.semibold))
                 .foregroundColor(PPTheme.textPrimary)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// 异步缩略图组件（清冷细描边圆角）
+/// 异步缩略图组件（清冷细描边圆角 + 离开视口自动取消解码请求）
 struct AsyncThumbnailSquare: View {
     let assetID: String
     @ObservedObject var library: PhotoLibraryService
@@ -391,6 +452,7 @@ struct AsyncThumbnailSquare: View {
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.6)
         )
+        .accessibilityHidden(true)
         .task(id: assetID) {
             library.cancelImageRequest(reqID)
             let px = size * min(3.0, UIScreen.main.scale)

@@ -15,15 +15,18 @@
 		8D188194E7E6F2FED2814228 /* FilterLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25BB4AE78460569F2778CD3F /* FilterLens.swift */; };
 		4C16CC62161990565D03F046 /* AssetXRayAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 923381C56A459D8D972DE6FA /* AssetXRayAnalyzer.swift */; };
 		31128B40860126190EDC924F /* DecisionLedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B3429EA4E511B7EAFA34C1 /* DecisionLedgerStore.swift */; };
+		F0FEE11A1C77E55E354B3A8E /* DevicePermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D18E97ABBB95A22FBB66280 /* DevicePermissionManager.swift */; };
 		790E7AFE9C34683C0446A407 /* HapticEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DD489A3DB037982AA99EE4 /* HapticEngine.swift */; };
 		299DED4E1DFFDCD3A4665D9A /* PhotoLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58E0A2755A889C2157BA1412 /* PhotoLibraryService.swift */; };
 		57A0AF7A249F4C16EE969FC5 /* ArenaDuelViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30245AE1AB6487738D1AE4C /* ArenaDuelViewModel.swift */; };
 		26B81731760965F97A91D6BE /* DeckSessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51BAF30DABB5B243508D1771 /* DeckSessionViewModel.swift */; };
 		9957413B00F812D2266F3FE2 /* ArenaDuelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37F2E962A71753830B81C508 /* ArenaDuelView.swift */; };
 		61F3B080A1BB0659E17B3C70 /* LiveAndVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237BC294AEBFC237FBC6F2E4 /* LiveAndVideoView.swift */; };
+		588914F65A6BF9F92147208A /* SingleAssetStageCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DF55C1F03222F4C9B05ED66 /* SingleAssetStageCard.swift */; };
 		C45D592BE7C953A54FC77110 /* SyncZoomImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6B753BD0FA9C5E9F47B815F /* SyncZoomImageView.swift */; };
 		519D6F6FA59764EEC76E6CEA /* HomeDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99D91C23374235BC624FFAE /* HomeDashboardView.swift */; };
 		4600FD27E01BDFC4832551A8 /* IceboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBFF7011E2948985AF11EB2 /* IceboxView.swift */; };
+		B10738E3E5717B0E5D455109 /* PermissionsSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359252A77A56D667767C4418 /* PermissionsSettingsSheet.swift */; };
 		CC634C53CCB0AC9F9E365140 /* SwipeDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9B793E4C86F695761556474 /* SwipeDeckView.swift */; };
 		2ACA81D460DF5D38F6CF542F /* TrashVaultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66460C05DC3AB298832D2FBC /* TrashVaultView.swift */; };
 		5C02E77AF7CA4FC0DF8ED2A8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E4B009D2CB53AE26D0AE8ED2 /* Assets.xcassets */; };
@@ -41,15 +44,18 @@
 		25BB4AE78460569F2778CD3F /* FilterLens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FilterLens.swift; path = PurePick/Models/FilterLens.swift; sourceTree = "<group>"; };
 		923381C56A459D8D972DE6FA /* AssetXRayAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AssetXRayAnalyzer.swift; path = PurePick/Services/AssetXRayAnalyzer.swift; sourceTree = "<group>"; };
 		F0B3429EA4E511B7EAFA34C1 /* DecisionLedgerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DecisionLedgerStore.swift; path = PurePick/Services/DecisionLedgerStore.swift; sourceTree = "<group>"; };
+		5D18E97ABBB95A22FBB66280 /* DevicePermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DevicePermissionManager.swift; path = PurePick/Services/DevicePermissionManager.swift; sourceTree = "<group>"; };
 		B7DD489A3DB037982AA99EE4 /* HapticEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HapticEngine.swift; path = PurePick/Services/HapticEngine.swift; sourceTree = "<group>"; };
 		58E0A2755A889C2157BA1412 /* PhotoLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhotoLibraryService.swift; path = PurePick/Services/PhotoLibraryService.swift; sourceTree = "<group>"; };
 		A30245AE1AB6487738D1AE4C /* ArenaDuelViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArenaDuelViewModel.swift; path = PurePick/ViewModels/ArenaDuelViewModel.swift; sourceTree = "<group>"; };
 		51BAF30DABB5B243508D1771 /* DeckSessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeckSessionViewModel.swift; path = PurePick/ViewModels/DeckSessionViewModel.swift; sourceTree = "<group>"; };
 		37F2E962A71753830B81C508 /* ArenaDuelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArenaDuelView.swift; path = PurePick/Views/ArenaDuelView.swift; sourceTree = "<group>"; };
 		237BC294AEBFC237FBC6F2E4 /* LiveAndVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveAndVideoView.swift; path = PurePick/Views/Components/LiveAndVideoView.swift; sourceTree = "<group>"; };
+		7DF55C1F03222F4C9B05ED66 /* SingleAssetStageCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SingleAssetStageCard.swift; path = PurePick/Views/Components/SingleAssetStageCard.swift; sourceTree = "<group>"; };
 		A6B753BD0FA9C5E9F47B815F /* SyncZoomImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SyncZoomImageView.swift; path = PurePick/Views/Components/SyncZoomImageView.swift; sourceTree = "<group>"; };
 		A99D91C23374235BC624FFAE /* HomeDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HomeDashboardView.swift; path = PurePick/Views/HomeDashboardView.swift; sourceTree = "<group>"; };
 		4CBFF7011E2948985AF11EB2 /* IceboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IceboxView.swift; path = PurePick/Views/IceboxView.swift; sourceTree = "<group>"; };
+		359252A77A56D667767C4418 /* PermissionsSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PermissionsSettingsSheet.swift; path = PurePick/Views/PermissionsSettingsSheet.swift; sourceTree = "<group>"; };
 		B9B793E4C86F695761556474 /* SwipeDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SwipeDeckView.swift; path = PurePick/Views/SwipeDeckView.swift; sourceTree = "<group>"; };
 		66460C05DC3AB298832D2FBC /* TrashVaultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TrashVaultView.swift; path = PurePick/Views/TrashVaultView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -78,15 +84,18 @@
 				25BB4AE78460569F2778CD3F /* FilterLens.swift */,
 				923381C56A459D8D972DE6FA /* AssetXRayAnalyzer.swift */,
 				F0B3429EA4E511B7EAFA34C1 /* DecisionLedgerStore.swift */,
+				5D18E97ABBB95A22FBB66280 /* DevicePermissionManager.swift */,
 				B7DD489A3DB037982AA99EE4 /* HapticEngine.swift */,
 				58E0A2755A889C2157BA1412 /* PhotoLibraryService.swift */,
 				A30245AE1AB6487738D1AE4C /* ArenaDuelViewModel.swift */,
 				51BAF30DABB5B243508D1771 /* DeckSessionViewModel.swift */,
 				37F2E962A71753830B81C508 /* ArenaDuelView.swift */,
 				237BC294AEBFC237FBC6F2E4 /* LiveAndVideoView.swift */,
+				7DF55C1F03222F4C9B05ED66 /* SingleAssetStageCard.swift */,
 				A6B753BD0FA9C5E9F47B815F /* SyncZoomImageView.swift */,
 				A99D91C23374235BC624FFAE /* HomeDashboardView.swift */,
 				4CBFF7011E2948985AF11EB2 /* IceboxView.swift */,
+				359252A77A56D667767C4418 /* PermissionsSettingsSheet.swift */,
 				B9B793E4C86F695761556474 /* SwipeDeckView.swift */,
 				66460C05DC3AB298832D2FBC /* TrashVaultView.swift */,
 				6D159F361021D92BC3E10E55 /* Products */,
@@ -174,15 +183,18 @@
 				8D188194E7E6F2FED2814228 /* FilterLens.swift in Sources */,
 				4C16CC62161990565D03F046 /* AssetXRayAnalyzer.swift in Sources */,
 				31128B40860126190EDC924F /* DecisionLedgerStore.swift in Sources */,
+				F0FEE11A1C77E55E354B3A8E /* DevicePermissionManager.swift in Sources */,
 				790E7AFE9C34683C0446A407 /* HapticEngine.swift in Sources */,
 				299DED4E1DFFDCD3A4665D9A /* PhotoLibraryService.swift in Sources */,
 				57A0AF7A249F4C16EE969FC5 /* ArenaDuelViewModel.swift in Sources */,
 				26B81731760965F97A91D6BE /* DeckSessionViewModel.swift in Sources */,
 				9957413B00F812D2266F3FE2 /* ArenaDuelView.swift in Sources */,
 				61F3B080A1BB0659E17B3C70 /* LiveAndVideoView.swift in Sources */,
+				588914F65A6BF9F92147208A /* SingleAssetStageCard.swift in Sources */,
 				C45D592BE7C953A54FC77110 /* SyncZoomImageView.swift in Sources */,
 				519D6F6FA59764EEC76E6CEA /* HomeDashboardView.swift in Sources */,
 				4600FD27E01BDFC4832551A8 /* IceboxView.swift in Sources */,
+				B10738E3E5717B0E5D455109 /* PermissionsSettingsSheet.swift in Sources */,
 				CC634C53CCB0AC9F9E365140 /* SwipeDeckView.swift in Sources */,
 				2ACA81D460DF5D38F6CF542F /* TrashVaultView.swift in Sources */,
 			);
@@ -224,7 +236,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PurePick/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -232,7 +244,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.purepick.photojudge;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -246,7 +258,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PurePick/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -254,7 +266,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.purepick.photojudge;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

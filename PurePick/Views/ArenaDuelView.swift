@@ -60,11 +60,12 @@ struct ArenaDuelView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.callout.weight(.medium))
                     .foregroundColor(PPTheme.textPrimary)
-                    .frame(width: 34, height: 34)
-                    .frostedGlassCard(cornerRadius: 17, rimOpacity: 0.20)
+                    .frame(width: 44, height: 44)
+                    .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.20, interactive: true)
             }
+            .accessibilityLabel("关闭同刻双图对比")
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("同刻双图对比")
@@ -82,24 +83,27 @@ struct ArenaDuelView: View {
                     vm.resetZoom()
                 } label: {
                     Text(String(format: "%.1fx 复位", vm.syncScale))
-                        .font(.caption2.monospacedDigit().weight(.semibold))
+                        .font(.caption.monospacedDigit().weight(.semibold))
                         .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 36)
                         .background(PPTheme.iceSilver, in: Capsule())
                 }
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityLabel("复位缩放比例")
             }
 
             Button {
                 vm.undoLastArenaAction()
             } label: {
                 Image(systemName: "arrow.uturn.backward")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.callout.weight(.medium))
                     .foregroundColor(vm.canUndo ? PPTheme.textPrimary : PPTheme.textMuted.opacity(0.4))
-                    .frame(width: 34, height: 34)
-                    .frostedGlassCard(cornerRadius: 17, rimOpacity: 0.18)
+                    .frame(width: 44, height: 44)
+                    .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.18, interactive: true)
             }
             .disabled(!vm.canUndo)
+            .accessibilityLabel("撤回上一步对比选择")
         }
         .padding(.top, 6)
     }
@@ -148,12 +152,13 @@ struct ArenaDuelView: View {
                     Text(buttonTitle)
                         .font(.caption.weight(.semibold))
                         .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, 22)
+                        .frame(minHeight: 44)
                         .background(accent, in: Capsule())
                         .shadow(color: .black.opacity(0.38), radius: 10, y: 4)
                 }
                 .padding(.bottom, 12)
+                .accessibilityLabel(buttonTitle)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -172,10 +177,11 @@ struct ArenaDuelView: View {
                 Label("两张都留", systemImage: "checkmark.circle")
                     .font(.caption.weight(.medium))
                     .foregroundColor(PPTheme.keepMint)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 7)
-                    .frostedGlassCard(cornerRadius: 16, rimOpacity: 0.18)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.18, interactive: true)
             }
+            .accessibilityLabel("保留上下两张照片并继续下一张对比")
 
             Spacer()
 
@@ -191,10 +197,11 @@ struct ArenaDuelView: View {
                 Label("两张都删", systemImage: "trash")
                     .font(.caption.weight(.medium))
                     .foregroundColor(PPTheme.trashRose)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 7)
-                    .frostedGlassCard(cornerRadius: 16, rimOpacity: 0.18)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.18, interactive: true)
             }
+            .accessibilityLabel("将上下两张照片都移入暂存箱")
         }
     }
 
@@ -246,9 +253,8 @@ struct ArenaDuelView: View {
                     Label("移入暂存箱", systemImage: "trash")
                         .font(.subheadline.weight(.medium))
                         .foregroundColor(PPTheme.trashRose)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .frostedGlassCard(cornerRadius: 16, rimOpacity: 0.20)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .frostedGlassCard(cornerRadius: 16, rimOpacity: 0.20, interactive: true)
                 }
 
                 Button {
@@ -257,8 +263,7 @@ struct ArenaDuelView: View {
                     Label("保留这张", systemImage: "checkmark")
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
+                        .frame(maxWidth: .infinity, minHeight: 48)
                         .background(PPTheme.iceSilver, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
@@ -269,8 +274,9 @@ struct ArenaDuelView: View {
         VStack(spacing: 18) {
             Spacer()
             Image(systemName: "checkmark.seal")
-                .font(.system(size: 44, weight: .light))
+                .font(.largeTitle.weight(.light))
                 .foregroundColor(PPTheme.iceSilver)
+                .accessibilityHidden(true)
 
             if let finalChamp = vm.champion {
                 AsyncThumbnailSquare(assetID: finalChamp.id, library: library, size: 124)
@@ -293,8 +299,8 @@ struct ArenaDuelView: View {
                             .font(.subheadline.weight(.medium))
                             .foregroundColor(PPTheme.textPrimary)
                             .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
-                            .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.20)
+                            .frame(minHeight: 46)
+                            .frostedGlassCard(cornerRadius: 23, rimOpacity: 0.20, interactive: true)
                     }
                 }
 
@@ -305,7 +311,7 @@ struct ArenaDuelView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(Color(red: 0.05, green: 0.07, blue: 0.10))
                         .padding(.horizontal, 24)
-                        .padding(.vertical, 12)
+                        .frame(minHeight: 46)
                         .background(PPTheme.iceSilver, in: Capsule())
                 }
             }

@@ -20,6 +20,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     private var assetsByID: [String: PHAsset] = [:]
     private var currentlyCachedIDs: Set<String> = []
     private var reloadDebounceTask: Task<Void, Never>?
+    private var isRegisteredObserver: Bool = false
 
     var onLibraryValidIDsChanged: ((Set<String>) -> Void)?
 
@@ -27,9 +28,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         self.authorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         super.init()
         cachingManager.allowsCachingHighQualityImages = true
-        if hasReadAccess {
-            PHPhotoLibrary.shared().register(self)
-        }
+        registerObserverIfAuthorized()
     }
 
     deinit {
@@ -44,14 +43,53 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         authorizationStatus == .limited
     }
 
-    // MARK: - 权限申请与受限照片选择器
+    var permissionStatusTitle: String {
+        switch authorizationStatus {
+        case .authorized: return "完全访问"
+        case .limited: return "部分照片访问"
+        case .denied: return "已拒绝"
+        case .restricted: return "系统受限"
+        case .notDetermined: return "待授权"
+        @unknown default: return "未知状态"
+        }
+    }
+
+    private func registerObserverIfAuthorized() {
+        guard hasReadAccess, !isRegisteredObserver else { return }
+        isRegisteredObserver = true
+        PHPhotoLibrary.shared().register(self)
+    }
+
+    // MARK: - 权限申请、前台权限同步与受限照片选择器
 
     func requestAuthorization() async {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         self.authorizationStatus = status
-        if status == .authorized || status == .limited {
-            PHPhotoLibrary.shared().register(self)
+        if hasReadAccess {
+            registerObserverIfAuthorized()
             await reloadLibraryIndex()
+        }
+    }
+
+    /// 从系统设置切回前台时自动刷新相册授权状态；若权限被收回则立即清空内存缓存
+    func refreshAuthorizationOnForeground() async {
+        let latest = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        let previous = self.authorizationStatus
+        self.authorizationStatus = latest
+        if hasReadAccess {
+            registerObserverIfAuthorized()
+            if previous != latest || allStubs.isEmpty {
+                await reloadLibraryIndex()
+            }
+        } else if !allStubs.isEmpty || !assetsByID.isEmpty {
+            cachingManager.stopCachingImagesForAllAssets()
+            currentlyCachedIDs.removeAll()
+            assetsByID.removeAll()
+            allStubs.removeAll()
+            stubsByID.removeAll()
+            monthSlices.removeAll()
+            momentClusters.removeAll()
+            clusterByAssetID.removeAll()
         }
     }
 
@@ -59,7 +97,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive }),
-              let rootVC = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else {
+              let rootVC = (scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first)?.rootViewController else {
             return
         }
         var topVC = rootVC
@@ -72,8 +110,9 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     // MARK: - 后台轻量级相册索引与同刻连拍簇检测
 
     func reloadLibraryIndex() async {
-        guard hasReadAccess else { return }
+        guard hasReadAccess, !isIndexing else { return }
         isIndexing = true
+        defer { isIndexing = false }
 
         let indexed = await Task.detached(priority: .userInitiated) { () -> IndexedLibraryPayload in
             let fetchOptions = PHFetchOptions()
@@ -254,6 +293,12 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         currentlyCachedIDs = desiredIDs
     }
 
+    func stopCachingWindow() {
+        guard !currentlyCachedIDs.isEmpty else { return }
+        currentlyCachedIDs.removeAll()
+        cachingManager.stopCachingImagesForAllAssets()
+    }
+
     @discardableResult
     func requestProgressiveImage(
         for assetID: String,
@@ -347,26 +392,18 @@ final class PhotoLibraryService: NSObject, ObservableObject {
 
     func toggleFavorite(for assetID: String) async -> Bool {
         guard let phAsset = assetsByID[assetID] else { return false }
-        let targetState = !phAsset.isFavorite
+        let currentFav = stubsByID[assetID]?.isFavorite ?? phAsset.isFavorite
+        let targetState = !currentFav
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 let req = PHAssetChangeRequest(for: phAsset)
                 req.isFavorite = targetState
             }
+            if let refreshedAsset = PHAsset.fetchAssets(withLocalIdentifiers: [assetID], options: nil).firstObject {
+                assetsByID[assetID] = refreshedAsset
+            }
             if let old = stubsByID[assetID] {
-                let updated = AssetStub(
-                    id: old.id,
-                    creationDate: old.creationDate,
-                    year: old.year,
-                    month: old.month,
-                    yearMonthKey: old.yearMonthKey,
-                    mediaKind: old.mediaKind,
-                    pixelWidth: old.pixelWidth,
-                    pixelHeight: old.pixelHeight,
-                    duration: old.duration,
-                    isFavorite: targetState,
-                    isHDR: old.isHDR
-                )
+                let updated = old.withFavorite(targetState)
                 stubsByID[assetID] = updated
                 if let idx = allStubs.firstIndex(where: { $0.id == assetID }) {
                     allStubs[idx] = updated
@@ -374,7 +411,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
             }
             return targetState
         } catch {
-            return phAsset.isFavorite
+            return currentFav
         }
     }
 

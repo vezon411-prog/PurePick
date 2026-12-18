@@ -19,7 +19,7 @@ enum SessionScope: Identifiable, Equatable {
         switch self {
         case .lens(let l): return l.title
         case .month(let m): return m.displayTitle
-        case .iceboxReview: return "冰盒冷却复审"
+        case .iceboxReview: return "冰盒到期复审"
         }
     }
 }
@@ -29,27 +29,34 @@ final class DeckSessionViewModel: ObservableObject {
     let scope: SessionScope
     private let library: PhotoLibraryService
     private let ledger: DecisionLedgerStore
+    private let permissions: DevicePermissionManager
 
     @Published private(set) var queue: [AssetStub] = []
     @Published private(set) var currentIndex: Int = 0
     @Published private(set) var currentXRay: AssetXRayReport?
-    @Published var isXRayEnabled: Bool = true
+    @Published var isXRayEnabled: Bool
 
     // 30 帧微冲刺状态
     let sprintGoal: Int = 30
     @Published private(set) var sprintStepCount: Int = 0
-    @Published private(set) var sprintStagedBytes: Int64 = 0
     @Published var showSprintMilestone: Bool = false
 
-    // 同刻擂台触发状态
+    // 同刻对比触发状态
     @Published var activeArenaCluster: MomentCluster?
 
     private var xrayTask: Task<Void, Never>?
 
-    init(scope: SessionScope, library: PhotoLibraryService, ledger: DecisionLedgerStore) {
+    init(
+        scope: SessionScope,
+        library: PhotoLibraryService,
+        ledger: DecisionLedgerStore,
+        permissions: DevicePermissionManager
+    ) {
         self.scope = scope
         self.library = library
         self.ledger = ledger
+        self.permissions = permissions
+        self.isXRayEnabled = permissions.defaultShowXRay
         rebuildQueue()
     }
 
@@ -64,20 +71,11 @@ final class DeckSessionViewModel: ObservableObject {
         return queue[nextIdx]
     }
 
-    var isSessionCompleted: Bool {
-        currentIndex >= queue.count
-    }
-
     var progressText: String {
         guard !queue.isEmpty else { return "0 / 0" }
         return "\(min(currentIndex + 1, queue.count)) / \(queue.count)"
     }
 
-    var sprintProgressRatio: Double {
-        Double(sprintStepCount % sprintGoal) / Double(sprintGoal)
-    }
-
-    /// 检测当前卡片是否处于存在 >=2 张未审照片的“同刻连拍簇”中
     var availableMomentCluster: MomentCluster? {
         guard let stub = currentStub,
               let rawCluster = library.clusterByAssetID[stub.id] else {
@@ -92,33 +90,41 @@ final class DeckSessionViewModel: ObservableObject {
 
     // MARK: - 构建待审队列（仅筛选，零自动删除）
 
-    func rebuildQueue() {
-        let candidates: [AssetStub]
+    private func buildCandidatesForScope() -> [AssetStub] {
         switch scope {
         case .lens(let filter):
             let unreviewed = library.allStubs.filter { ledger.isUnreviewed($0.id) }
             switch filter {
             case .allUnreviewed:
-                candidates = unreviewed
+                return unreviewed
             case .screenshotsOnly:
-                candidates = unreviewed.filter { $0.mediaKind == .screenshot }
+                return unreviewed.filter { $0.mediaKind == .screenshot }
             case .videosAndHighMP:
-                candidates = unreviewed.filter { $0.isHighPixelOrVideo }
+                return unreviewed.filter { $0.isHighPixelOrVideo }
             case .livePhotosOnly:
-                candidates = unreviewed.filter { $0.mediaKind == .livePhoto }
+                return unreviewed.filter { $0.mediaKind == .livePhoto }
             case .randomSprint30:
-                candidates = Array(unreviewed.shuffled().prefix(30))
+                return Array(unreviewed.shuffled().prefix(30))
             }
         case .month(let slice):
             let idSet = Set(slice.assetIDs)
-            candidates = library.allStubs.filter { idSet.contains($0.id) && ledger.isUnreviewed($0.id) }
+            return library.allStubs.filter { idSet.contains($0.id) && ledger.isUnreviewed($0.id) }
         case .iceboxReview(let ids):
-            candidates = ids.compactMap { library.stubsByID[$0] }
+            return ids.compactMap { id in
+                guard isPendingInCurrentScope(id) else { return nil }
+                return library.stubsByID[id]
+            }
         }
+    }
 
-        self.queue = candidates
+    func rebuildQueue() {
+        self.queue = buildCandidatesForScope()
         self.currentIndex = 0
         refreshCurrentCardContext()
+    }
+
+    func syncDefaultXRayPreference(_ newDefault: Bool) {
+        self.isXRayEnabled = newDefault
     }
 
     // MARK: - 用户四向自主手势动作
@@ -127,7 +133,7 @@ final class DeckSessionViewModel: ObservableObject {
         guard let stub = currentStub else { return }
         HapticEngine.shared.keepConfirmed()
         ledger.markKept(stub.id, recordUndo: true)
-        advanceAfterDecision(addedTrashBytes: 0)
+        advanceAfterDecision()
     }
 
     func decideStageTrashCurrent() {
@@ -142,36 +148,25 @@ final class DeckSessionViewModel: ObservableObject {
         }
 
         ledger.stageForTrash(stub.id, estimatedBytes: estimated, sourceTag: "单张自主左滑", recordUndo: true)
-        advanceAfterDecision(addedTrashBytes: estimated)
+        advanceAfterDecision()
     }
 
     func decideFreezeIceboxCurrent() {
         guard let stub = currentStub else { return }
         HapticEngine.shared.iceboxFrozen()
-        ledger.freezeInIcebox(stub.id, cooldownHours: 24.0, recordUndo: true)
-        advanceAfterDecision(addedTrashBytes: 0)
+        ledger.freezeInIcebox(stub.id, cooldownHours: permissions.iceboxCooldownHours, recordUndo: true)
+        advanceAfterDecision()
     }
 
     func toggleFavoriteOnCurrent() async {
         guard let stub = currentStub else { return }
         HapticEngine.shared.thresholdTick()
         let isFav = await library.toggleFavorite(for: stub.id)
+        guard currentIndex >= 0, currentIndex < queue.count, queue[currentIndex].id == stub.id else { return }
         if let updated = library.stubsByID[stub.id] {
             queue[currentIndex] = updated
         } else if isFav != stub.isFavorite {
-            queue[currentIndex] = AssetStub(
-                id: stub.id,
-                creationDate: stub.creationDate,
-                year: stub.year,
-                month: stub.month,
-                yearMonthKey: stub.yearMonthKey,
-                mediaKind: stub.mediaKind,
-                pixelWidth: stub.pixelWidth,
-                pixelHeight: stub.pixelHeight,
-                duration: stub.duration,
-                isFavorite: isFav,
-                isHDR: stub.isHDR
-            )
+            queue[currentIndex] = stub.withFavorite(isFav)
         }
     }
 
@@ -207,31 +202,46 @@ final class DeckSessionViewModel: ObservableObject {
         }
     }
 
-    /// 跨 Tab 或外部相册变动后同步队列：剔除已在其他入口审阅过的照片，空队列时自动补装
+    /// 跨 Tab / 擂台返回 / 暂存箱救回 / 重置历史后的双向队列对账
     func reconcileQueueWithLedger() {
-        if queue.isEmpty {
+        if queue.isEmpty || currentIndex >= queue.count {
             rebuildQueue()
             return
         }
-        guard currentIndex < queue.count else { return }
+
         let head = Array(queue[0..<currentIndex])
-        let filteredTail = queue[currentIndex..<queue.count].filter { stub in
+        var filteredTail = queue[currentIndex..<queue.count].filter { stub in
             library.stubsByID[stub.id] != nil && isPendingInCurrentScope(stub.id)
         }
-        queue = head + filteredTail
+
+        // 若用户在暂存箱将照片退回待审、在设置中重置记录或新授权了部分照片，自动补齐到待审尾部
+        if case .lens(.randomSprint30) = scope {
+            // 随机 30 张保持固定抽样容量，不额外追加
+        } else {
+            let existingTailIDs = Set(filteredTail.map(\.id))
+            let newlyEligible = buildCandidatesForScope().filter { !existingTailIDs.contains($0.id) }
+            if !newlyEligible.isEmpty {
+                filteredTail.append(contentsOf: newlyEligible)
+            }
+        }
+
+        if filteredTail.isEmpty {
+            queue = head
+            currentIndex = head.count
+        } else {
+            queue = head + filteredTail
+        }
         refreshCurrentCardContext()
     }
 
-    /// 擂台结束后自动跳过已在擂台中由用户亲手裁决过的照片
     func syncQueueAfterArenaDismissed() {
         reconcileQueueWithLedger()
     }
 
     // MARK: - 推进与预热
 
-    private func advanceAfterDecision(addedTrashBytes: Int64) {
+    private func advanceAfterDecision() {
         sprintStepCount += 1
-        sprintStagedBytes += addedTrashBytes
         currentIndex += 1
 
         if sprintStepCount > 0 && sprintStepCount % sprintGoal == 0 {
@@ -246,7 +256,10 @@ final class DeckSessionViewModel: ObservableObject {
         xrayTask?.cancel()
         currentXRay = nil
 
-        guard currentIndex < queue.count else { return }
+        guard currentIndex < queue.count else {
+            library.stopCachingWindow()
+            return
+        }
         library.updateCachingWindow(around: currentIndex, in: queue)
 
         let currentID = queue[currentIndex].id

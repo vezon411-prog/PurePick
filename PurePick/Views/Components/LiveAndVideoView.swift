@@ -73,12 +73,13 @@ struct InlineVideoPreviewView: View {
                     player?.isMuted = isMuted
                 } label: {
                     Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.callout.weight(.semibold))
                         .foregroundColor(.white)
-                        .padding(10)
+                        .frame(width: 44, height: 44)
                         .background(.ultraThinMaterial, in: Circle())
                 }
                 .padding(14)
+                .accessibilityLabel(isMuted ? "开启视频声音" : "关闭视频声音")
             }
         }
         .task(id: assetID) {

@@ -11,10 +11,6 @@ actor AssetXRayAnalyzer {
     private var accessOrder: [String] = []
     private let maxCacheEntries = 400
 
-    func cachedReport(for assetID: String) -> AssetXRayReport? {
-        cache[assetID]
-    }
-
     func analyze(asset: PHAsset) async -> AssetXRayReport {
         let id = asset.localIdentifier
         if let hit = cache[id] {

@@ -1,11 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// 《留帧 PurePick》清冷雾面玻璃设计系统（Nordic Frosted Glass Design System）
+/// 《留帧 PurePick》清冷雾面玻璃设计系统（适配 iOS 26+ 原生 Liquid Glass 与 iOS 16–18 高级磨砂玻璃）
 enum PPTheme {
     @MainActor private static var didConfigureBars = false
 
-    /// 一次性配置全局导航栏与标签栏的清冷雾面毛玻璃外观（避免在 View.init 中重复触发）
     @MainActor
     static func configureSystemBarsOnce() {
         guard !didConfigureBars else { return }
@@ -40,24 +39,23 @@ enum PPTheme {
     }
 
     // 核心清冷色板
-    static let canvasTop = Color(red: 0.035, green: 0.050, blue: 0.075)      // #090D13 极夜冷岩
-    static let canvasBottom = Color(red: 0.055, green: 0.078, blue: 0.112)   // #0E141D 深海冷雾
-    static let glassTint = Color(red: 0.11, green: 0.15, blue: 0.21)         // 雾面冷灰蓝基底
+    static let canvasTop = Color(red: 0.035, green: 0.050, blue: 0.075)
+    static let canvasBottom = Color(red: 0.055, green: 0.078, blue: 0.112)
+    static let glassTint = Color(red: 0.11, green: 0.15, blue: 0.21)
 
     // 语义功能色（低饱和清冷调，清晰克制不刺眼）
-    static let iceSilver = Color(red: 0.84, green: 0.90, blue: 0.96)         // #D6E6F5 清冷月白冰银（主操作强调）
-    static let frostBlue = Color(red: 0.56, green: 0.75, blue: 0.92)         // #8FC0EB 冰晶冷蓝（冰盒/进度）
-    static let keepMint = Color(red: 0.53, green: 0.82, blue: 0.76)          // #87D1C2 极光冷薄荷（保留）
-    static let trashRose = Color(red: 0.88, green: 0.45, blue: 0.50)         // #E07380 雾玫瑰冷红（待删）
-    static let compareMist = Color(red: 0.76, green: 0.84, blue: 0.94)       // #C2D6F0 银雾蓝（同刻对比）
+    static let iceSilver = Color(red: 0.85, green: 0.91, blue: 0.97)
+    static let frostBlue = Color(red: 0.56, green: 0.75, blue: 0.92)
+    static let keepMint = Color(red: 0.53, green: 0.82, blue: 0.76)
+    static let trashRose = Color(red: 0.88, green: 0.45, blue: 0.50)
 
-    // 文字层级
-    static let textPrimary = Color(red: 0.95, green: 0.97, blue: 0.99)       // #F2F7FC
-    static let textSecondary = Color(red: 0.65, green: 0.72, blue: 0.80)     // #A6B8CC
-    static let textMuted = Color(red: 0.45, green: 0.52, blue: 0.60)         // #738599
+    // 文字层级（满足 WCAG >= 4.5:1 对比度）
+    static let textPrimary = Color(red: 0.95, green: 0.97, blue: 0.99)
+    static let textSecondary = Color(red: 0.67, green: 0.74, blue: 0.82)
+    static let textMuted = Color(red: 0.48, green: 0.55, blue: 0.63)
 }
 
-/// 全局清冷环境背景（极夜深灰蓝 + 顶部微弱冰雾漫反射光晕）
+/// 全局清冷环境背景（极夜深灰蓝 + 顶部冰雾漫反射光晕）
 struct NordicCanvasBackground: View {
     var body: some View {
         ZStack(alignment: .top) {
@@ -69,63 +67,76 @@ struct NordicCanvasBackground: View {
 
             RadialGradient(
                 colors: [
-                    PPTheme.frostBlue.opacity(0.11),
+                    PPTheme.frostBlue.opacity(0.12),
                     Color.clear
                 ],
                 center: .top,
                 startRadius: 10,
-                endRadius: 360
+                endRadius: 380
             )
         }
         .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 }
 
-/// 雾面磨砂玻璃卡片修饰器（含左上高光 0.75pt 折射边缘）
+/// 自适应雾面玻璃容器：iOS 26+ 启用原生 Liquid Glass 光学折射，iOS 16–18 启用高光折射磨砂玻璃
 struct FrostedGlassCardModifier: ViewModifier {
     var cornerRadius: CGFloat = 22
     var rimOpacity: Double = 0.22
+    var isInteractive: Bool = false
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content
-            .background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(PPTheme.glassTint.opacity(0.46))
-                    .background(
-                        .ultraThinMaterial,
-                        in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    )
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(rimOpacity),
-                                Color.white.opacity(0.06),
-                                PPTheme.frostBlue.opacity(0.10)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.75
-                    )
-            }
-            .shadow(color: Color.black.opacity(0.26), radius: 14, x: 0, y: 6)
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(
+                    isInteractive
+                        ? .regular.tint(PPTheme.glassTint.opacity(0.35)).interactive()
+                        : .regular.tint(PPTheme.glassTint.opacity(0.32)),
+                    in: .rect(cornerRadius: cornerRadius)
+                )
+        } else {
+            content
+                .background {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(PPTheme.glassTint.opacity(0.46))
+                        .background(
+                            .ultraThinMaterial,
+                            in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        )
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(rimOpacity),
+                                    Color.white.opacity(0.06),
+                                    PPTheme.frostBlue.opacity(0.10)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.75
+                        )
+                }
+                .shadow(color: Color.black.opacity(0.26), radius: 14, x: 0, y: 6)
+        }
     }
 }
 
 extension View {
-    func frostedGlassCard(cornerRadius: CGFloat = 22, rimOpacity: Double = 0.22) -> some View {
-        modifier(FrostedGlassCardModifier(cornerRadius: cornerRadius, rimOpacity: rimOpacity))
+    func frostedGlassCard(cornerRadius: CGFloat = 22, rimOpacity: Double = 0.22, interactive: Bool = false) -> some View {
+        modifier(FrostedGlassCardModifier(cornerRadius: cornerRadius, rimOpacity: rimOpacity, isInteractive: interactive))
     }
 
-    /// 照片上方专用烟熏雾面毛玻璃浮层：即使叠在纯白截图/雪景高光照片上仍保持 >=7.5:1 清晰对比度
+    /// 照片上方专用烟熏雾面毛玻璃浮层：即使叠在纯白截图/雪景高光照片上仍保持 >= 7.5:1 对比度
     func photoOverlayFrost(cornerRadius: CGFloat = 16, rimOpacity: Double = 0.22) -> some View {
         self
             .background {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color(red: 0.04, green: 0.06, blue: 0.09).opacity(0.62))
+                    .fill(Color(red: 0.04, green: 0.06, blue: 0.09).opacity(0.64))
                     .background(
                         .ultraThinMaterial,
                         in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -148,7 +159,7 @@ extension View {
             .shadow(color: Color.black.opacity(0.28), radius: 8, x: 0, y: 3)
     }
 
-    /// 高密度滚动列表专用轻量雾面玻璃行（免除逐行 CABackdropLayer 离屏模糊，保障 120Hz 满帧顺滑）
+    /// 高密度滚动列表专用轻量雾面玻璃行（保障数年相册长列表 120Hz ProMotion 满帧顺滑）
     func matteGlassRow(cornerRadius: CGFloat = 18, rimOpacity: Double = 0.16) -> some View {
         self
             .background(

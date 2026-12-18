@@ -10,7 +10,11 @@ final class DecisionLedgerStore: ObservableObject {
     @Published private(set) var stats: LifetimeCleanupStats = LifetimeCleanupStats()
     @Published private(set) var undoStack: [UndoDecisionRecord] = []
 
+    /// 当冰盒最早解锁时间发生变化时回调，用于同步端侧本地到期通知
+    var onEarliestIceboxUnlockChanged: ((Date?) -> Void)?
+
     private let storageURL: URL
+    private let backupURL: URL
     private var saveTask: Task<Void, Never>?
 
     init(customDirectory: URL? = nil) {
@@ -24,6 +28,7 @@ final class DecisionLedgerStore: ObservableObject {
         }
         try? FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
         self.storageURL = baseDir.appendingPathComponent("decision_ledger_v2.json")
+        self.backupURL = baseDir.appendingPathComponent("decision_ledger_v2.backup.json")
         loadFromDisk()
     }
 
@@ -41,11 +46,18 @@ final class DecisionLedgerStore: ObservableObject {
         icebox.values.sorted { $0.unlockAt < $1.unlockAt }
     }
 
+    var earliestPendingIceboxUnlockDate: Date? {
+        let now = Date()
+        return icebox.values
+            .filter { $0.unlockAt > now }
+            .min(by: { $0.unlockAt < $1.unlockAt })?
+            .unlockAt
+    }
+
     func unlockedIceboxEntries(at now: Date = Date()) -> [IceboxEntry] {
         iceboxSorted.filter { $0.isUnlocked(at: now) }
     }
 
-    /// 判断某张照片是否尚处于“待审阅”状态（未保留、未在暂存箱、未在冰盒）
     func isUnreviewed(_ assetID: String) -> Bool {
         !keptIDs.contains(assetID) && stagedTrash[assetID] == nil && icebox[assetID] == nil
     }
@@ -66,9 +78,9 @@ final class DecisionLedgerStore: ObservableObject {
     func markKept(_ assetID: String, recordUndo: Bool = true) {
         let prev = currentState(of: assetID)
         let wasUnreviewed = isUnreviewed(assetID)
+        let hadIcebox = icebox.removeValue(forKey: assetID) != nil
 
         stagedTrash.removeValue(forKey: assetID)
-        icebox.removeValue(forKey: assetID)
         keptIDs.insert(assetID)
 
         if wasUnreviewed {
@@ -77,28 +89,33 @@ final class DecisionLedgerStore: ObservableObject {
         if recordUndo {
             pushUndo(UndoDecisionRecord(assetID: assetID, previousState: prev, didIncrementReviewedCount: wasUnreviewed))
         }
+        if hadIcebox {
+            notifyIceboxScheduleUpdated()
+        }
         scheduleSave()
     }
 
     func stageForTrash(_ assetID: String, estimatedBytes: Int64, sourceTag: String, recordUndo: Bool = true) {
         let prev = currentState(of: assetID)
         let wasUnreviewed = isUnreviewed(assetID)
+        let hadIcebox = icebox.removeValue(forKey: assetID) != nil
 
         keptIDs.remove(assetID)
-        icebox.removeValue(forKey: assetID)
-        let entry = StagedTrashEntry(
+        stagedTrash[assetID] = StagedTrashEntry(
             assetID: assetID,
             stagedAt: Date(),
             estimatedBytes: max(0, estimatedBytes),
             sourceTag: sourceTag
         )
-        stagedTrash[assetID] = entry
 
         if wasUnreviewed {
             stats.totalReviewedCount += 1
         }
         if recordUndo {
             pushUndo(UndoDecisionRecord(assetID: assetID, previousState: prev, didIncrementReviewedCount: wasUnreviewed))
+        }
+        if hadIcebox {
+            notifyIceboxScheduleUpdated()
         }
         scheduleSave()
     }
@@ -110,12 +127,11 @@ final class DecisionLedgerStore: ObservableObject {
         keptIDs.remove(assetID)
         stagedTrash.removeValue(forKey: assetID)
         let now = Date()
-        let entry = IceboxEntry(
+        icebox[assetID] = IceboxEntry(
             assetID: assetID,
             frozenAt: now,
             unlockAt: now.addingTimeInterval(max(0.1, cooldownHours) * 3600.0)
         )
-        icebox[assetID] = entry
 
         if wasUnreviewed {
             stats.totalReviewedCount += 1
@@ -123,48 +139,55 @@ final class DecisionLedgerStore: ObservableObject {
         if recordUndo {
             pushUndo(UndoDecisionRecord(assetID: assetID, previousState: prev, didIncrementReviewedCount: wasUnreviewed))
         }
+        notifyIceboxScheduleUpdated()
         scheduleSave()
     }
 
     func updateStagedBytes(for assetID: String, exactBytes: Int64) {
-        guard var existing = stagedTrash[assetID], exactBytes > 0, existing.estimatedBytes != exactBytes else { return }
-        existing = StagedTrashEntry(
+        guard let existing = stagedTrash[assetID], exactBytes > 0, existing.estimatedBytes != exactBytes else { return }
+        stagedTrash[assetID] = StagedTrashEntry(
             assetID: existing.assetID,
             stagedAt: existing.stagedAt,
             estimatedBytes: exactBytes,
             sourceTag: existing.sourceTag
         )
-        stagedTrash[assetID] = existing
         scheduleSave()
     }
 
-    // MARK: - 救回、解冻与撤销
+    // MARK: - 救回、撤销与维护
 
     func rescueFromTrash(_ assetID: String, markAsKept: Bool = true) {
         guard stagedTrash.removeValue(forKey: assetID) != nil else { return }
+        undoStack.removeAll { $0.assetID == assetID }
         if markAsKept {
             keptIDs.insert(assetID)
+        } else {
+            stats.totalReviewedCount = max(0, stats.totalReviewedCount - 1)
         }
         scheduleSave()
     }
 
-    /// 批量恢复暂存箱全部照片（单次发布状态更新，避免多图循环重绘卡顿）
     func rescueAllFromTrash(markAsKept: Bool) {
         guard !stagedTrash.isEmpty else { return }
-        let allIDs = Array(stagedTrash.keys)
+        let rescuedSet = Set(stagedTrash.keys)
         stagedTrash.removeAll()
+        undoStack.removeAll { rescuedSet.contains($0.assetID) }
         if markAsKept {
-            keptIDs.formUnion(allIDs)
+            keptIDs.formUnion(rescuedSet)
         } else {
-            let decrement = min(stats.totalReviewedCount, allIDs.count)
-            stats.totalReviewedCount -= decrement
+            stats.totalReviewedCount = max(0, stats.totalReviewedCount - rescuedSet.count)
         }
         scheduleSave()
     }
 
-    func thawFromIcebox(_ assetID: String) {
-        guard icebox.removeValue(forKey: assetID) != nil else { return }
-        scheduleSave()
+    /// 重置“已审保留”记忆（不触碰系统相册任何照片，供用户希望全量重审时在设置中心调用）
+    func resetKeptReviewHistory() {
+        guard !keptIDs.isEmpty else { return }
+        let clearedCount = keptIDs.count
+        keptIDs.removeAll()
+        undoStack.removeAll()
+        stats.totalReviewedCount = max(0, stats.totalReviewedCount - clearedCount)
+        flushToDiskNow()
     }
 
     @discardableResult
@@ -177,7 +200,8 @@ final class DecisionLedgerStore: ObservableObject {
     func restoreState(for assetID: String, to state: PreviousDecisionState, decrementReviewed: Bool) {
         keptIDs.remove(assetID)
         stagedTrash.removeValue(forKey: assetID)
-        icebox.removeValue(forKey: assetID)
+        let hadIcebox = icebox.removeValue(forKey: assetID) != nil
+        var addedIcebox = false
 
         switch state {
         case .unreviewed:
@@ -188,10 +212,14 @@ final class DecisionLedgerStore: ObservableObject {
             stagedTrash[assetID] = entry
         case .frozen(let entry):
             icebox[assetID] = entry
+            addedIcebox = true
         }
 
         if decrementReviewed && stats.totalReviewedCount > 0 {
             stats.totalReviewedCount -= 1
+        }
+        if hadIcebox || addedIcebox {
+            notifyIceboxScheduleUpdated()
         }
         scheduleSave()
     }
@@ -199,20 +227,23 @@ final class DecisionLedgerStore: ObservableObject {
     // MARK: - 系统删除确认后落账与外部同步
 
     func confirmSystemDeletionSucceeded(for deletedIDs: [String], fallbackBytesByID: [String: Int64] = [:]) {
+        guard !deletedIDs.isEmpty else { return }
+        let deletedSet = Set(deletedIDs)
         var freedBytes: Int64 = 0
-        for id in deletedIDs {
+
+        for id in deletedSet {
             if let entry = stagedTrash.removeValue(forKey: id) {
                 freedBytes += entry.estimatedBytes
             } else if let snapshotBytes = fallbackBytesByID[id] {
-                // 防止 PhotoLibraryChangeObserver 抢先触发 reconcile 清理导致释放字节统计丢失
                 freedBytes += snapshotBytes
             }
             keptIDs.remove(id)
             icebox.removeValue(forKey: id)
         }
-        undoStack.removeAll { deletedIDs.contains($0.assetID) }
-        stats.totalPurgedCount += deletedIDs.count
+        undoStack.removeAll { deletedSet.contains($0.assetID) }
+        stats.totalPurgedCount += deletedSet.count
         stats.totalFreedBytes += freedBytes
+        notifyIceboxScheduleUpdated()
         flushToDiskNow()
     }
 
@@ -231,6 +262,9 @@ final class DecisionLedgerStore: ObservableObject {
         keptIDs = keptIDs.intersection(validAssetIDs)
         undoStack.removeAll { !validAssetIDs.contains($0.assetID) }
 
+        if icebox.count != beforeIceboxCount {
+            notifyIceboxScheduleUpdated()
+        }
         if stagedTrash.count != beforeTrashCount
             || icebox.count != beforeIceboxCount
             || keptIDs.count != beforeKeptCount {
@@ -239,6 +273,10 @@ final class DecisionLedgerStore: ObservableObject {
     }
 
     // MARK: - 磁盘持久化
+
+    private func notifyIceboxScheduleUpdated() {
+        onEarliestIceboxUnlockChanged?(earliestPendingIceboxUnlockDate)
+    }
 
     private func pushUndo(_ record: UndoDecisionRecord) {
         undoStack.append(record)
@@ -254,12 +292,13 @@ final class DecisionLedgerStore: ObservableObject {
             icebox: icebox,
             stats: stats
         )
-        let url = storageURL
+        let primary = storageURL
+        let backup = backupURL
         saveTask?.cancel()
         saveTask = Task.detached(priority: .utility) {
             try? await Task.sleep(nanoseconds: 250_000_000)
             guard !Task.isCancelled else { return }
-            Self.writeSnapshot(snapshot, to: url)
+            Self.writeSnapshot(snapshot, primaryURL: primary, backupURL: backup)
         }
     }
 
@@ -271,24 +310,44 @@ final class DecisionLedgerStore: ObservableObject {
             icebox: icebox,
             stats: stats
         )
-        Self.writeSnapshot(snapshot, to: storageURL)
+        Self.writeSnapshot(snapshot, primaryURL: storageURL, backupURL: backupURL)
     }
 
     private func loadFromDisk() {
-        guard FileManager.default.fileExists(atPath: storageURL.path),
-              let data = try? Data(contentsOf: storageURL),
-              let decoded = try? JSONDecoder().decode(DecisionLedgerSnapshot.self, from: data) else {
+        let decoder = JSONDecoder()
+        if FileManager.default.fileExists(atPath: storageURL.path),
+           let data = try? Data(contentsOf: storageURL),
+           let decoded = try? decoder.decode(DecisionLedgerSnapshot.self, from: data) {
+            applyDecodedSnapshot(decoded)
             return
         }
+
+        // 若主账本损坏，隔离原文件并自动从原子滚动备份自愈恢复，绝不静默丢失用户进度
+        if FileManager.default.fileExists(atPath: storageURL.path) {
+            let corruptURL = storageURL.deletingLastPathComponent().appendingPathComponent("decision_ledger_v2.corrupt.json")
+            try? FileManager.default.removeItem(at: corruptURL)
+            try? FileManager.default.moveItem(at: storageURL, to: corruptURL)
+        }
+
+        if FileManager.default.fileExists(atPath: backupURL.path),
+           let backupData = try? Data(contentsOf: backupURL),
+           let recovered = try? decoder.decode(DecisionLedgerSnapshot.self, from: backupData) {
+            applyDecodedSnapshot(recovered)
+            Self.writeSnapshot(recovered, primaryURL: storageURL, backupURL: backupURL)
+        }
+    }
+
+    private func applyDecodedSnapshot(_ decoded: DecisionLedgerSnapshot) {
         self.keptIDs = decoded.keptIDs
         self.stagedTrash = decoded.stagedTrash
         self.icebox = decoded.icebox
         self.stats = decoded.stats
     }
 
-    nonisolated private static func writeSnapshot(_ snapshot: DecisionLedgerSnapshot, to url: URL) {
+    nonisolated private static func writeSnapshot(_ snapshot: DecisionLedgerSnapshot, primaryURL: URL, backupURL: URL) {
         let encoder = JSONEncoder()
         guard let data = try? encoder.encode(snapshot) else { return }
-        try? data.write(to: url, options: [.atomic])
+        try? data.write(to: primaryURL, options: [.atomic])
+        try? data.write(to: backupURL, options: [.atomic])
     }
 }
