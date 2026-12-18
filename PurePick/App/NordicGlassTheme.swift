@@ -126,6 +126,19 @@ struct FrostedGlassCardModifier: ViewModifier {
     }
 }
 
+/// 高响应主操作按钮样式：全区域可点、按压微缩回弹 + 亮度反馈，杜绝“点击无体感”
+struct NordicPrimaryButtonStyle: ButtonStyle {
+    var cornerRadius: CGFloat = 16
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .opacity(configuration.isPressed ? 0.84 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}
+
 extension View {
     func frostedGlassCard(cornerRadius: CGFloat = 22, rimOpacity: Double = 0.22, interactive: Bool = false) -> some View {
         modifier(FrostedGlassCardModifier(cornerRadius: cornerRadius, rimOpacity: rimOpacity, isInteractive: interactive))

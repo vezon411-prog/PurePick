@@ -80,9 +80,9 @@ def main() -> int:
         if required_key not in plist_data:
             errors.append(f"Info.plist missing required key: {required_key}")
 
-    if plist_data.get("CFBundleShortVersionString") != "1.1.0" or plist_data.get("CFBundleVersion") != "2":
+    if plist_data.get("CFBundleShortVersionString") != "1.2.0" or plist_data.get("CFBundleVersion") != "3":
         errors.append(
-            f"Info.plist version mismatch: {plist_data.get('CFBundleShortVersionString')} ({plist_data.get('CFBundleVersion')}), expected 1.1.0 (2)"
+            f"Info.plist version mismatch: {plist_data.get('CFBundleShortVersionString')} ({plist_data.get('CFBundleVersion')}), expected 1.2.0 (3)"
         )
     if plist_data.get("PHPhotoLibraryPreventAutomaticLimitedAccessAlert") is not True:
         errors.append("Info.plist PHPhotoLibraryPreventAutomaticLimitedAccessAlert must be True")
@@ -180,6 +180,16 @@ def main() -> int:
     else:
         checks_passed.append("Zero-Auto-Batch-Delete invariant verified (single human-confirmed gateway)")
 
+    # PhotoKit Cold-Launch XPC Safety Gate: forbid eager stored-property PHCachingImageManager() before authorization
+    pls_path = os.path.join(ROOT, "PurePick", "Services", "PhotoLibraryService.swift")
+    with open(pls_path, "r", encoding="utf-8") as f:
+        pls_src = f.read()
+    if "let cachingManager = PHCachingImageManager()" in pls_src:
+        errors.append("PhotoLibraryService.swift must NOT eagerly instantiate PHCachingImageManager() before authorization!")
+    if "private var cachingManager: PHCachingImageManager? = nil" not in pls_src:
+        errors.append("PhotoLibraryService.swift must hold optional lazy cachingManager initialized only after hasReadAccess!")
+    checks_passed.append("PhotoKit lazy post-authorization PHCachingImageManager lifecycle verified")
+
     # Round 1 Purple Team Gate: Biometric re-entrancy & single-shot foreground prompt guard
     dpm_path = os.path.join(ROOT, "PurePick", "Services", "DevicePermissionManager.swift")
     with open(dpm_path, "r", encoding="utf-8") as f:
@@ -217,8 +227,8 @@ def main() -> int:
     pbx_stripped = strip_swift_comments_and_strings(pbx_raw)
     check_balanced_delimiters(pbx_stripped, "PurePick.xcodeproj/project.pbxproj", errors)
 
-    if "MARKETING_VERSION = 1.1.0;" not in pbx_raw or "CURRENT_PROJECT_VERSION = 2;" not in pbx_raw:
-        errors.append("project.pbxproj version mismatch (expected MARKETING_VERSION = 1.1.0, CURRENT_PROJECT_VERSION = 2)")
+    if "MARKETING_VERSION = 1.2.0;" not in pbx_raw or "CURRENT_PROJECT_VERSION = 3;" not in pbx_raw:
+        errors.append("project.pbxproj version mismatch (expected MARKETING_VERSION = 1.2.0, CURRENT_PROJECT_VERSION = 3)")
 
     for sf in swift_files:
         rel = os.path.relpath(sf, ROOT).replace("\\", "/")

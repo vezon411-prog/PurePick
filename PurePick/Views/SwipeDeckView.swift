@@ -221,6 +221,7 @@ struct SwipeDeckView: View {
                 )
             }
             .frame(minWidth: 44, minHeight: 44)
+            .accessibilityIdentifier("deck_xray_btn")
             .accessibilityLabel(session.isXRayEnabled ? "隐藏照片详情信息条" : "显示照片详情信息条")
 
             Button {
@@ -237,6 +238,7 @@ struct SwipeDeckView: View {
                     .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.18, interactive: true)
             }
             .disabled(ledger.undoStack.isEmpty || transitioningAssetID != nil)
+            .accessibilityIdentifier("deck_undo_btn")
             .accessibilityLabel("撤回上一张审阅操作")
         }
         .padding(.horizontal, 16)
@@ -357,6 +359,7 @@ struct SwipeDeckView: View {
             .frame(minHeight: 44)
             .frostedGlassCard(cornerRadius: 22, rimOpacity: 0.24, interactive: true)
         }
+        .accessibilityIdentifier("deck_arena_pill")
         .accessibilityLabel("检测到同刻连拍 \(cluster.count) 张，点击进入双图同步放大对比")
     }
 
@@ -382,6 +385,7 @@ struct SwipeDeckView: View {
                 hint: "左滑",
                 icon: "trash",
                 tint: PPTheme.trashRose,
+                identifier: "dock_trash_btn",
                 accessibilityTitle: "移入暂存箱待删"
             ) {
                 guard transitioningAssetID == nil else { return }
@@ -393,6 +397,7 @@ struct SwipeDeckView: View {
                 hint: "下滑",
                 icon: "snowflake",
                 tint: PPTheme.frostBlue,
+                identifier: "dock_icebox_btn",
                 accessibilityTitle: "暂存犹豫冰盒沉淀"
             ) {
                 guard transitioningAssetID == nil else { return }
@@ -404,6 +409,7 @@ struct SwipeDeckView: View {
                 hint: "上滑",
                 icon: session.currentStub?.isFavorite == true ? "heart.fill" : "heart",
                 tint: session.currentStub?.isFavorite == true ? PPTheme.trashRose : PPTheme.textSecondary,
+                identifier: "dock_fav_btn",
                 accessibilityTitle: session.currentStub?.isFavorite == true ? "取消系统相册收藏" : "加入系统相册收藏"
             ) {
                 guard transitioningAssetID == nil else { return }
@@ -416,6 +422,7 @@ struct SwipeDeckView: View {
                 icon: "checkmark",
                 tint: PPTheme.keepMint,
                 isPrimary: true,
+                identifier: "dock_keep_btn",
                 accessibilityTitle: "确认保留当前照片"
             ) {
                 guard transitioningAssetID == nil else { return }
@@ -573,6 +580,7 @@ private struct GlassDockButton: View {
     let icon: String
     let tint: Color
     var isPrimary: Bool = false
+    let identifier: String
     let accessibilityTitle: String
     let action: () -> Void
 
@@ -606,6 +614,7 @@ private struct GlassDockButton: View {
             }
             .contentShape(Rectangle())
         }
+        .accessibilityIdentifier(identifier)
         .accessibilityLabel("\(accessibilityTitle)（也可\(hint)操作）")
     }
 }

@@ -5,10 +5,13 @@ import PhotosUI
 import UIKit
 import AVFoundation
 
-/// PhotoKit 高性能资产服务：毫秒级懒加载索引、滑动窗口预缓存与系统级单次确认删除
+/// PhotoKit 高性能资产服务：严格遵循“先获授权、后建缓存管理器”生命周期，杜绝冷启动 XPC 抢占
 @MainActor
 final class PhotoLibraryService: NSObject, ObservableObject {
     @Published private(set) var authorizationStatus: PHAuthorizationStatus
+    @Published private(set) var isRequestingAuthorization: Bool = false
+    @Published var authorizationDiagnosticMessage: String? = nil
+
     @Published private(set) var allStubs: [AssetStub] = []
     @Published private(set) var stubsByID: [String: AssetStub] = [:]
     @Published private(set) var monthSlices: [MonthSlice] = []
@@ -16,7 +19,8 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     @Published private(set) var clusterByAssetID: [String: MomentCluster] = [:]
     @Published private(set) var isIndexing: Bool = false
 
-    private let cachingManager = PHCachingImageManager()
+    /// 懒加载：必须在获得 .authorized 或 .limited 权限后才可创建，严禁在 .notDetermined 阶段实例化
+    private var cachingManager: PHCachingImageManager? = nil
     private var assetsByID: [String: PHAsset] = [:]
     private var currentlyCachedIDs: Set<String> = []
     private var reloadDebounceTask: Task<Void, Never>?
@@ -27,12 +31,17 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     override init() {
         self.authorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         super.init()
-        cachingManager.allowsCachingHighQualityImages = true
-        registerObserverIfAuthorized()
+        if hasReadAccess {
+            _ = obtainCachingManager()
+            registerObserverIfAuthorized()
+        }
     }
 
     deinit {
-        PHPhotoLibrary.shared().unregisterChangeObserver(self)
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if status == .authorized || status == .limited {
+            PHPhotoLibrary.shared().unregisterChangeObserver(self)
+        }
     }
 
     var hasReadAccess: Bool {
@@ -47,11 +56,21 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         switch authorizationStatus {
         case .authorized: return "完全访问"
         case .limited: return "部分照片访问"
-        case .denied: return "已拒绝"
+        case .denied: return "已关闭"
         case .restricted: return "系统受限"
         case .notDetermined: return "待授权"
         @unknown default: return "未知状态"
         }
+    }
+
+    private func obtainCachingManager() -> PHCachingImageManager {
+        if let existing = cachingManager {
+            return existing
+        }
+        let manager = PHCachingImageManager()
+        manager.allowsCachingHighQualityImages = true
+        self.cachingManager = manager
+        return manager
     }
 
     private func registerObserverIfAuthorized() {
@@ -60,14 +79,87 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         PHPhotoLibrary.shared().register(self)
     }
 
-    // MARK: - 权限申请、前台权限同步与受限照片选择器
+    // MARK: - 权限申请（主线程回调 + 系统弹窗状态看门狗 + 诊断兜底）
 
     func requestAuthorization() async {
-        let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        self.authorizationStatus = status
-        if hasReadAccess {
+        guard !isRequestingAuthorization else { return }
+        HapticEngine.shared.thresholdTick()
+
+        let preCheck = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        self.authorizationStatus = preCheck
+
+        if preCheck == .authorized || preCheck == .limited {
+            authorizationDiagnosticMessage = nil
+            _ = obtainCachingManager()
             registerObserverIfAuthorized()
             await reloadLibraryIndex()
+            return
+        }
+
+        if preCheck == .denied || preCheck == .restricted {
+            authorizationDiagnosticMessage = "当前相册权限处于关闭或受限状态，请点击下方按钮打开 iPhone 系统设置，将【照片】设为“完全访问”。"
+            return
+        }
+
+        isRequestingAuthorization = true
+        authorizationDiagnosticMessage = nil
+
+        let callbackStatus: PHAuthorizationStatus = await withCheckedContinuation { continuation in
+            let lock = NSLock()
+            var didResume = false
+
+            func safeResume(_ status: PHAuthorizationStatus) {
+                lock.lock()
+                let shouldResume = !didResume
+                didResume = true
+                lock.unlock()
+                if shouldResume {
+                    continuation.resume(returning: status)
+                }
+            }
+
+            PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
+                DispatchQueue.main.async {
+                    safeResume(status)
+                }
+            }
+
+            // 智能看门狗：若 2.5 秒后应用仍处于 .active（说明 iOS 未弹出系统授权框），主动收回等待并给出直达设置引导；
+            // 若应用处于 .inactive（说明系统授权框正在屏幕上等待用户选择），则耐心等待用户点击，不打断用户。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                if UIApplication.shared.applicationState == .active {
+                    let current = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+                    if current != .notDetermined {
+                        safeResume(current)
+                    } else {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                            if UIApplication.shared.applicationState == .active {
+                                safeResume(PHPhotoLibrary.authorizationStatus(for: .readWrite))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let verifiedStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        let finalStatus = (callbackStatus != .notDetermined) ? callbackStatus : verifiedStatus
+
+        self.authorizationStatus = finalStatus
+        self.isRequestingAuthorization = false
+
+        if hasReadAccess {
+            authorizationDiagnosticMessage = nil
+            HapticEngine.shared.keepConfirmed()
+            _ = obtainCachingManager()
+            registerObserverIfAuthorized()
+            await reloadLibraryIndex()
+        } else if finalStatus == .denied || finalStatus == .restricted {
+            HapticEngine.shared.trashStaged()
+            authorizationDiagnosticMessage = "未授予相册访问权限。请点击下方“打开 iPhone 系统设置”，在【照片】中选择“完全访问”。"
+        } else {
+            HapticEngine.shared.trashStaged()
+            authorizationDiagnosticMessage = "系统未弹出授权窗口（可能受“屏幕使用时间 -> 内容和隐私访问限制 -> 照片”锁定影响）。请点击下方“打开 iPhone 系统设置”检查并开启照片权限。"
         }
     }
 
@@ -77,12 +169,15 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         let previous = self.authorizationStatus
         self.authorizationStatus = latest
         if hasReadAccess {
+            authorizationDiagnosticMessage = nil
+            _ = obtainCachingManager()
             registerObserverIfAuthorized()
             if previous != latest || allStubs.isEmpty {
                 await reloadLibraryIndex()
             }
-        } else if !allStubs.isEmpty || !assetsByID.isEmpty {
-            cachingManager.stopCachingImagesForAllAssets()
+        } else if !allStubs.isEmpty || !assetsByID.isEmpty || cachingManager != nil {
+            cachingManager?.stopCachingImagesForAllAssets()
+            cachingManager = nil
             currentlyCachedIDs.removeAll()
             assetsByID.removeAll()
             allStubs.removeAll()
@@ -94,9 +189,10 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     }
 
     func presentLimitedLibraryPicker() {
-        guard let scene = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene })
-            .first(where: { $0.activationState == .foregroundActive }),
+        guard hasReadAccess,
+              let scene = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive }),
               let rootVC = (scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first)?.rootViewController else {
             return
         }
@@ -111,6 +207,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
 
     func reloadLibraryIndex() async {
         guard hasReadAccess, !isIndexing else { return }
+        _ = obtainCachingManager()
         isIndexing = true
         defer { isIndexing = false }
 
@@ -170,15 +267,16 @@ final class PhotoLibraryService: NSObject, ObservableObject {
                     existing.ids.append(id)
                     monthBuckets[ymKey] = existing
                 } else {
-                    monthBuckets[ymKey] = (year, month, [id])
+                    monthBuckets[ymKey] = (year: year, month: month, ids: [id])
                 }
             }
 
             let slices = monthBuckets
-                .map { MonthSlice(id: $0.key, year: $0.value.year, month: $0.value.month, assetIDs: $0.value.ids) }
+                .map { key, val in
+                    MonthSlice(id: key, year: val.year, month: val.month, assetIDs: val.ids)
+                }
                 .sorted { $0.id > $1.id }
 
-            // 检测同刻连拍簇：相邻两张照片（不含视频与截图）间隔 <= 22 秒，且簇大小在 2...12 张之间
             let clusters = Self.buildMomentClusters(from: stubs)
             var clusterMap: [String: MomentCluster] = [:]
             for cluster in clusters {
@@ -202,7 +300,6 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         self.monthSlices = indexed.slices
         self.momentClusters = indexed.clusters
         self.clusterByAssetID = indexed.clusterMap
-        self.isIndexing = false
 
         let validSet = Set(indexed.assetsByID.keys)
         onLibraryValidIDsChanged?(validSet)
@@ -216,7 +313,6 @@ final class PhotoLibraryService: NSObject, ObservableObject {
 
         func flushBuffer() {
             if buffer.count >= 2 {
-                // 按拍摄时间正序排列簇内照片，更符合连拍审阅直觉
                 let chronological = buffer.reversed()
                 let items = Array(chronological)
                 if let first = items.first {
@@ -227,7 +323,6 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         }
 
         for stub in sortedStubs {
-            // 仅将实拍照片与实况照片纳入同刻连拍擂台，截图和长视频不混入照片守擂
             guard stub.mediaKind == .photo || stub.mediaKind == .livePhoto else {
                 flushBuffer()
                 continue
@@ -263,7 +358,8 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     }
 
     func updateCachingWindow(around centerIndex: Int, in stream: [AssetStub]) {
-        guard !stream.isEmpty else { return }
+        guard hasReadAccess, !stream.isEmpty else { return }
+        let manager = obtainCachingManager()
         let lower = max(0, centerIndex - 1)
         let upper = min(stream.count - 1, centerIndex + 5)
         guard lower <= upper else { return }
@@ -281,13 +377,13 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         if !toStopIDs.isEmpty {
             let stopAssets = toStopIDs.compactMap { assetsByID[$0] }
             if !stopAssets.isEmpty {
-                cachingManager.stopCachingImages(for: stopAssets, targetSize: targetSize, contentMode: .aspectFit, options: options)
+                manager.stopCachingImages(for: stopAssets, targetSize: targetSize, contentMode: .aspectFit, options: options)
             }
         }
         if !toStartIDs.isEmpty {
             let startAssets = toStartIDs.compactMap { assetsByID[$0] }
             if !startAssets.isEmpty {
-                cachingManager.startCachingImages(for: startAssets, targetSize: targetSize, contentMode: .aspectFit, options: options)
+                manager.startCachingImages(for: startAssets, targetSize: targetSize, contentMode: .aspectFit, options: options)
             }
         }
         currentlyCachedIDs = desiredIDs
@@ -296,7 +392,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     func stopCachingWindow() {
         guard !currentlyCachedIDs.isEmpty else { return }
         currentlyCachedIDs.removeAll()
-        cachingManager.stopCachingImagesForAllAssets()
+        cachingManager?.stopCachingImagesForAllAssets()
     }
 
     @discardableResult
@@ -306,11 +402,11 @@ final class PhotoLibraryService: NSObject, ObservableObject {
         onCloudProgress: ((Double) -> Void)? = nil,
         onResult: @escaping (UIImage?, Bool) -> Void
     ) -> PHImageRequestID? {
-        guard let phAsset = assetsByID[assetID] else {
+        guard hasReadAccess, let phAsset = assetsByID[assetID] else {
             onResult(nil, false)
             return nil
         }
-
+        let manager = obtainCachingManager()
         let resolvedTargetSize = targetSize ?? Self.optimalDisplayTargetSize
 
         let options = PHImageRequestOptions()
@@ -323,7 +419,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
             }
         }
 
-        return cachingManager.requestImage(
+        return manager.requestImage(
             for: phAsset,
             targetSize: resolvedTargetSize,
             contentMode: .aspectFit,
@@ -340,19 +436,20 @@ final class PhotoLibraryService: NSObject, ObservableObject {
 
     func cancelImageRequest(_ requestID: PHImageRequestID?) {
         guard let requestID else { return }
-        cachingManager.cancelImageRequest(requestID)
+        cachingManager?.cancelImageRequest(requestID)
     }
 
     func requestLivePhoto(for assetID: String, onResult: @escaping (PHLivePhoto?) -> Void) -> PHImageRequestID? {
-        guard let phAsset = assetsByID[assetID], phAsset.mediaSubtypes.contains(.photoLive) else {
+        guard hasReadAccess, let phAsset = assetsByID[assetID], phAsset.mediaSubtypes.contains(.photoLive) else {
             onResult(nil)
             return nil
         }
+        let manager = obtainCachingManager()
         let options = PHLivePhotoRequestOptions()
         options.deliveryMode = .highQualityFormat
         options.isNetworkAccessAllowed = true
 
-        return cachingManager.requestLivePhoto(
+        return manager.requestLivePhoto(
             for: phAsset,
             targetSize: Self.optimalDisplayTargetSize,
             contentMode: .aspectFit,
@@ -367,7 +464,8 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     }
 
     func requestVideoPlayerItem(for assetID: String) async -> AVPlayerItem? {
-        guard let phAsset = assetsByID[assetID], phAsset.mediaType == .video else { return nil }
+        guard hasReadAccess, let phAsset = assetsByID[assetID], phAsset.mediaType == .video else { return nil }
+        let manager = obtainCachingManager()
         return await withCheckedContinuation { continuation in
             let options = PHVideoRequestOptions()
             options.deliveryMode = .automatic
@@ -376,7 +474,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
             let lock = NSLock()
             var didResume = false
 
-            cachingManager.requestPlayerItem(forVideo: phAsset, options: options) { item, _ in
+            manager.requestPlayerItem(forVideo: phAsset, options: options) { item, _ in
                 lock.lock()
                 let shouldResume = !didResume
                 didResume = true
@@ -391,7 +489,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
     // MARK: - 收藏切换与官方单次确认移入“最近删除”
 
     func toggleFavorite(for assetID: String) async -> Bool {
-        guard let phAsset = assetsByID[assetID] else { return false }
+        guard hasReadAccess, let phAsset = assetsByID[assetID] else { return false }
         let currentFav = stubsByID[assetID]?.isFavorite ?? phAsset.isFavorite
         let targetState = !currentFav
         do {
@@ -417,6 +515,7 @@ final class PhotoLibraryService: NSObject, ObservableObject {
 
     /// 触发 iOS 官方单次确认弹窗，将暂存箱中经过用户二次核验的照片移入系统“最近删除”（享 30 天兜底）
     func commitStagedDeletionToSystemTrash(assetIDs: [String]) async throws -> [String] {
+        guard hasReadAccess else { return [] }
         let validAssets = assetIDs.compactMap { assetsByID[$0] }
         guard !validAssets.isEmpty else { return [] }
         let targetIDs = validAssets.map(\.localIdentifier)

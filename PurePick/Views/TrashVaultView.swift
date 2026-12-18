@@ -139,6 +139,7 @@ struct TrashVaultView: View {
         .disabled(isCommittingDelete)
         .padding(.horizontal, 16)
         .padding(.bottom, 14)
+        .accessibilityIdentifier("trash_commit_delete_btn")
         .accessibilityHint("调用 iOS 系统相册授权弹窗，将暂存箱照片统一移入系统最近删除")
     }
 

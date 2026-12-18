@@ -57,6 +57,7 @@ struct PermissionsSettingsSheet: View {
                     .font(.body.weight(.medium))
                     .foregroundColor(PPTheme.iceSilver)
                     .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityIdentifier("settings_done_btn")
                 }
             }
             .task {
@@ -309,6 +310,7 @@ struct PermissionsSettingsSheet: View {
                 }
                 .disabled(ledger.keptIDs.isEmpty)
                 .opacity(ledger.keptIDs.isEmpty ? 0.45 : 1.0)
+                .accessibilityIdentifier("settings_reset_history_btn")
             }
         }
         .padding(18)

@@ -117,6 +117,7 @@ struct HomeDashboardView: View {
                             .foregroundColor(PPTheme.iceSilver)
                             .frame(minWidth: 44, minHeight: 44)
                     }
+                    .accessibilityIdentifier("dashboard_settings_btn")
                     .accessibilityLabel("打开权限与设置中心")
                 }
             }
