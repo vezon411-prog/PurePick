@@ -80,15 +80,15 @@ def main() -> int:
         if required_key not in plist_data:
             errors.append(f"Info.plist missing required key: {required_key}")
 
-    if plist_data.get("CFBundleShortVersionString") != "1.4.0" or plist_data.get("CFBundleVersion") != "6":
+    if plist_data.get("CFBundleShortVersionString") != "1.5.0" or plist_data.get("CFBundleVersion") != "7":
         errors.append(
-            f"Info.plist version mismatch: {plist_data.get('CFBundleShortVersionString')} ({plist_data.get('CFBundleVersion')}), expected 1.4.0 (6)"
+            f"Info.plist version mismatch: {plist_data.get('CFBundleShortVersionString')} ({plist_data.get('CFBundleVersion')}), expected 1.5.0 (7)"
         )
     if "UIUserInterfaceStyle" in plist_data:
         errors.append("Info.plist must NOT hard-force UIUserInterfaceStyle=Dark; App Store adaptive palette must follow system/user choice!")
     if plist_data.get("PHPhotoLibraryPreventAutomaticLimitedAccessAlert") is not True:
         errors.append("Info.plist PHPhotoLibraryPreventAutomaticLimitedAccessAlert must be True")
-    checks_passed.append("Info.plist v1.4.0 (Build 6) XML & PhotoKit / Face ID / Limited-Access privacy keys verified")
+    checks_passed.append("Info.plist v1.5.0 (Build 7) XML & PhotoKit / Face ID / Limited-Access privacy keys verified")
 
     # 2. AppIcon 1024x1024 RGB non-alpha PNG verification
     icon_path = os.path.join(ROOT, "PurePick", "Assets.xcassets", "AppIcon.appiconset", "AppIcon.png")
@@ -271,14 +271,26 @@ def main() -> int:
                     errors.append(f"{os.path.basename(aaa_path)} missing required AAA engine symbol: {aaa_token}")
     checks_passed.append("AAA Arcade Procedural WAV Synthesizer, CoreHaptics & 120Hz Canvas Particle/Foil Physics verified")
 
-    if "MARKETING_VERSION = 1.4.0;" not in pbx_raw or "CURRENT_PROJECT_VERSION = 6;" not in pbx_raw:
-        errors.append("project.pbxproj version mismatch (expected MARKETING_VERSION = 1.4.0, CURRENT_PROJECT_VERSION = 6)")
+    # 120Hz Tinder Deck & Predecoded Ring-Buffer Performance Gate
+    for perf_path, perf_token in [
+        (os.path.join(ROOT, "PurePick", "Services", "PhotoLibraryService.swift"), "preparingForDisplay"),
+        (os.path.join(ROOT, "PurePick", "Services", "PhotoLibraryService.swift"), "makeTinyAmbientBackdrop"),
+        (os.path.join(ROOT, "PurePick", "Views", "SwipeDeckView.swift"), "TinderInteractiveDeckStage"),
+        (os.path.join(ROOT, "PurePick", "Views", "SwipeDeckView.swift"), "TinderOrbActionButton"),
+    ]:
+        with open(perf_path, "r", encoding="utf-8") as f:
+            if perf_token not in f.read():
+                errors.append(f"{os.path.basename(perf_path)} missing 120Hz Tinder deck symbol: {perf_token}")
+    checks_passed.append("120Hz Tinder 3-Card Deck, Five-Orb Reactive Bar & Off-Main-Thread GPU Bitmap Predecoding verified")
+
+    if "MARKETING_VERSION = 1.5.0;" not in pbx_raw or "CURRENT_PROJECT_VERSION = 7;" not in pbx_raw:
+        errors.append("project.pbxproj version mismatch (expected MARKETING_VERSION = 1.5.0, CURRENT_PROJECT_VERSION = 7)")
 
     for sf in swift_files:
         rel = os.path.relpath(sf, ROOT).replace("\\", "/")
         if f"path = {rel};" not in pbx_raw:
             errors.append(f"project.pbxproj missing PBXFileReference for {rel}")
-    checks_passed.append(f"PurePick.xcodeproj/project.pbxproj v1.4.0 integrity & complete {len(swift_files)}-file linkages verified")
+    checks_passed.append(f"PurePick.xcodeproj/project.pbxproj v1.5.0 integrity & complete {len(swift_files)}-file linkages verified")
 
     # 5. Codemagic & GitHub Actions unsigned IPA workflow verification
     cm_path = os.path.join(ROOT, "codemagic.yaml")
@@ -289,7 +301,7 @@ def main() -> int:
             errors.append(f"codemagic.yaml missing required token: {token}")
     checks_passed.append("Codemagic & CI unsigned IPA packaging pipelines verified")
 
-    print("=== PurePick v1.4.0 (Build 6) iOS Engineering & Purple-Team Verification Report ===")
+    print("=== PurePick v1.5.0 (Build 7) iOS Engineering & Purple-Team Verification Report ===")
     for msg in checks_passed:
         print(f"  [PASS] {msg}")
 

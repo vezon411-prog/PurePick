@@ -9,7 +9,7 @@ struct MiniGamesHubView: View {
     @State private var activeGame: MiniGameKind?
 
     private var unreviewedCount: Int {
-        library.allStubs.reduce(0) { $0 + (ledger.isUnreviewed($1.id) ? 1 : 0) }
+        max(0, library.allStubs.count - ledger.keptIDs.count - ledger.stagedTrash.count - ledger.icebox.count)
     }
 
     private let columns = [

@@ -36,6 +36,16 @@ struct HomeDashboardView: View {
     @State private var presentedScope: SessionScope?
     @State private var selectedArenaCluster: MomentCluster?
     @State private var showSettingsSheet: Bool = false
+    @State private var cachedSummary: DashboardSummary = DashboardSummary()
+
+    private var isDashboardVisible: Bool {
+        selectedTab == .dashboard && presentedScope == nil && selectedArenaCluster == nil
+    }
+
+    private func refreshSummaryIfVisible() {
+        guard isDashboardVisible else { return }
+        cachedSummary = makeSummary()
+    }
 
     private func makeSummary() -> DashboardSummary {
         var summary = DashboardSummary()
@@ -61,7 +71,7 @@ struct HomeDashboardView: View {
     }
 
     var body: some View {
-        let summary = makeSummary()
+        let summary = cachedSummary
 
         NavigationStack {
             ZStack {
@@ -165,6 +175,36 @@ struct HomeDashboardView: View {
             }
             .fullScreenCover(item: $selectedArenaCluster) { cluster in
                 ArenaDuelView(cluster: cluster, library: library, ledger: ledger)
+            }
+            .onAppear {
+                cachedSummary = makeSummary()
+            }
+            .onChange(of: selectedTab) { newTab in
+                if newTab == .dashboard {
+                    cachedSummary = makeSummary()
+                }
+            }
+            .onChange(of: presentedScope) { newScope in
+                if newScope == nil && selectedTab == .dashboard {
+                    cachedSummary = makeSummary()
+                }
+            }
+            .onChange(of: selectedArenaCluster) { newCluster in
+                if newCluster == nil && selectedTab == .dashboard {
+                    cachedSummary = makeSummary()
+                }
+            }
+            .onChange(of: library.allStubs.count) { _ in
+                refreshSummaryIfVisible()
+            }
+            .onChange(of: ledger.keptIDs.count) { _ in
+                refreshSummaryIfVisible()
+            }
+            .onChange(of: ledger.stagedTrash.count) { _ in
+                refreshSummaryIfVisible()
+            }
+            .onChange(of: ledger.icebox.count) { _ in
+                refreshSummaryIfVisible()
             }
         }
     }

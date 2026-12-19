@@ -224,10 +224,10 @@ final class PurePickRealRuntimeE2ETests: XCTestCase {
             app.buttons["minigame_close_btn"].tap()
         }
 
-        // 3. 切换至“挑照片” Tab 实测液态玻璃状态栏、四向操作坞、撤回与相似连拍对比
+        // 3. 切换至“挑照片” Tab 实测 Tinder 三层叠卡舞台、五圆钮操作栏、真实手指右滑保留/撤回与相似连拍对比
         app.tabBars.buttons["挑照片"].tap()
         sleep(1)
-        saveEvidenceScreenshot("07_pick_photos_liquid_glass_stage")
+        saveEvidenceScreenshot("07_tinder_three_card_deck_stage")
 
         let keepBtn = app.buttons["dock_keep_btn"]
         let trashBtn = app.buttons["dock_trash_btn"]
@@ -235,11 +235,15 @@ final class PurePickRealRuntimeE2ETests: XCTestCase {
         let undoBtn = app.buttons["deck_undo_btn"]
 
         XCTAssertTrue(keepBtn.waitForExistence(timeout: 5.0) && keepBtn.isHittable)
-        keepBtn.tap()
-        usleep(500_000)
+
+        // 真实模拟手指在 Tinder 卡片舞台上向右甩牌 -> 立即点琥珀金圆钮撤回！
+        let cardCenter = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.45))
+        let swipeRightEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.42))
+        cardCenter.press(forDuration: 0.04, thenDragTo: swipeRightEnd)
+        usleep(350_000)
         XCTAssertTrue(undoBtn.isEnabled)
         undoBtn.tap()
-        usleep(450_000)
+        usleep(350_000)
 
         let arenaPill = app.buttons["deck_arena_pill"]
         if arenaPill.exists && arenaPill.isHittable {

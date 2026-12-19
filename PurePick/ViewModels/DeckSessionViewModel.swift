@@ -34,6 +34,7 @@ final class DeckSessionViewModel: ObservableObject {
     @Published private(set) var queue: [AssetStub] = []
     @Published private(set) var currentIndex: Int = 0
     @Published private(set) var currentXRay: AssetXRayReport?
+    @Published private(set) var currentMomentCluster: MomentCluster?
     @Published var isXRayEnabled: Bool
 
     // 本次会话已连续整理张数（仅静默计数，绝不每 30 张弹窗打断用户心流）
@@ -69,6 +70,18 @@ final class DeckSessionViewModel: ObservableObject {
         return queue[nextIdx]
     }
 
+    /// 返回当前可见的 3 层叠卡切片（0 为顶层可拖拽卡，1、2 为底层物理景深预热卡，具备稳定 ID）
+    var visibleStackStubs: [AssetStub] {
+        guard currentIndex >= 0, currentIndex < queue.count else { return [] }
+        let end = min(queue.count, currentIndex + 3)
+        return Array(queue[currentIndex..<end])
+    }
+
+    var progressRatio: Double {
+        guard !queue.isEmpty else { return 0 }
+        return min(1.0, max(0.0, Double(currentIndex) / Double(queue.count)))
+    }
+
     var progressText: String {
         guard !queue.isEmpty else { return "0 / 0" }
         return "\(min(currentIndex + 1, queue.count)) / \(queue.count)"
@@ -81,7 +94,7 @@ final class DeckSessionViewModel: ObservableObject {
         return false
     }
 
-    var availableMomentCluster: MomentCluster? {
+    private func computeMomentClusterForCurrent() -> MomentCluster? {
         guard let stub = currentStub,
               let rawCluster = library.clusterByAssetID[stub.id] else {
             return nil
@@ -145,15 +158,31 @@ final class DeckSessionViewModel: ObservableObject {
         guard let stub = currentStub else { return }
         HapticEngine.shared.trashStaged()
 
-        var estimated: Int64 = 0
-        if let xray = currentXRay, xray.assetID == stub.id {
-            estimated = xray.fileSizeBytes
-        } else if let phAsset = library.asset(for: stub.id) {
-            estimated = AssetXRayAnalyzer.quickEstimatedBytes(for: phAsset)
+        let targetID = stub.id
+        let fastEstimate: Int64
+        let needsAsyncExactRefine: Bool
+        if let xray = currentXRay, xray.assetID == targetID, xray.fileSizeBytes > 0 {
+            fastEstimate = xray.fileSizeBytes
+            needsAsyncExactRefine = false
+        } else {
+            // 主线程零阻塞（<0.001ms 像素估算），绝不在滑卡动画帧内同步读取 PHAssetResource！
+            fastEstimate = PhotoLibraryService.fastEstimatedBytes(for: [stub])
+            needsAsyncExactRefine = true
         }
 
-        ledger.stageForTrash(stub.id, estimatedBytes: estimated, sourceTag: "手动左滑待删", recordUndo: true)
+        ledger.stageForTrash(targetID, estimatedBytes: fastEstimate, sourceTag: "左滑待删", recordUndo: true)
         advanceAfterDecision()
+
+        if needsAsyncExactRefine, let phAsset = library.asset(for: targetID) {
+            Task.detached(priority: .utility) { [weak ledger] in
+                let exact = AssetXRayAnalyzer.quickEstimatedBytes(for: phAsset)
+                if exact > 0 {
+                    await MainActor.run {
+                        ledger?.updateStagedBytes(for: targetID, exactBytes: exact)
+                    }
+                }
+            }
+        }
     }
 
     func decideFreezeIceboxCurrent() {
@@ -193,7 +222,7 @@ final class DeckSessionViewModel: ObservableObject {
     }
 
     func openMomentArena() {
-        guard let cluster = availableMomentCluster else { return }
+        guard let cluster = currentMomentCluster else { return }
         HapticEngine.shared.thresholdTick()
         activeArenaCluster = cluster
     }
@@ -252,16 +281,20 @@ final class DeckSessionViewModel: ObservableObject {
         currentXRay = nil
 
         guard currentIndex < queue.count else {
+            currentMomentCluster = nil
             library.stopCachingWindow()
             return
         }
+        currentMomentCluster = computeMomentClusterForCurrent()
         library.updateCachingWindow(around: currentIndex, in: queue)
 
         let currentID = queue[currentIndex].id
-        let prefetchIDs = (currentIndex..<min(queue.count, currentIndex + 3)).map { queue[$0].id }
+        let prefetchIDs = (currentIndex..<min(queue.count, currentIndex + 2)).map { queue[$0].id }
 
-        xrayTask = Task { [weak self] in
-            guard let self else { return }
+        xrayTask = Task(priority: .utility) { [weak self] in
+            // 110ms 滑动防抖：用户极速连滑时将 100% 算力让给 120Hz 手势与 GPU 图像预解压
+            try? await Task.sleep(nanoseconds: 110_000_000)
+            guard let self, !Task.isCancelled else { return }
             for (offset, targetID) in prefetchIDs.enumerated() {
                 if Task.isCancelled { return }
                 guard let phAsset = self.library.asset(for: targetID) else { continue }

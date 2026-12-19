@@ -13,7 +13,7 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Compile and Package Unsigned Release iOS IPA (v1.4.0 Build 6)
+      - name: Compile and Package Unsigned Release iOS IPA (v1.5.0 Build 7)
         script: |
           set -eo pipefail
           xcodebuild clean build \

@@ -11,12 +11,8 @@ struct ScreenshotQuickCleanCard: View {
     @State private var isExecuting: Bool = false
     @State private var resultAlertMessage: String? = nil
 
-    private var allScreenshots: [AssetStub] {
-        library.allStubs.filter { $0.mediaKind == .screenshot }
-    }
-
     private var cleanableScreenshots: [AssetStub] {
-        allScreenshots.filter { !$0.isFavorite }
+        library.cleanableScreenshots
     }
 
     private var unreviewedCleanableScreenshots: [AssetStub] {
@@ -28,7 +24,7 @@ struct ScreenshotQuickCleanCard: View {
     }
 
     private var favoritedCount: Int {
-        max(0, allScreenshots.count - cleanableScreenshots.count)
+        library.favoritedScreenshotsCount
     }
 
     var body: some View {
@@ -131,12 +127,8 @@ struct ScreenshotQuickCleanPillButton: View {
     @State private var isExecuting: Bool = false
     @State private var resultAlertMessage: String? = nil
 
-    private var allScreenshots: [AssetStub] {
-        library.allStubs.filter { $0.mediaKind == .screenshot }
-    }
-
     private var cleanableScreenshots: [AssetStub] {
-        allScreenshots.filter { !$0.isFavorite }
+        library.cleanableScreenshots
     }
 
     private var unreviewedCleanableScreenshots: [AssetStub] {
@@ -148,7 +140,7 @@ struct ScreenshotQuickCleanPillButton: View {
     }
 
     private var favoritedCount: Int {
-        max(0, allScreenshots.count - cleanableScreenshots.count)
+        library.favoritedScreenshotsCount
     }
 
     var body: some View {
