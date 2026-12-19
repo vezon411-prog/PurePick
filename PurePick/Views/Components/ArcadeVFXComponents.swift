@@ -448,9 +448,9 @@ struct ArcadePhotoShowcaseCard: View {
         )
         .overlay(alignment: .topLeading) {
             HStack(spacing: 6) {
-                Image(systemName: stub.mediaKind.iconName)
+                Image(systemName: stub.mediaKind.systemIcon)
                     .font(.caption2.weight(.bold))
-                Text(stub.formattedDateText)
+                Text(stub.formattedCreationDate)
                     .font(.caption2.weight(.semibold))
             }
             .foregroundColor(.white)
