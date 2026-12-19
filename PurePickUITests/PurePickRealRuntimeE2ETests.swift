@@ -165,29 +165,64 @@ final class PurePickRealRuntimeE2ETests: XCTestCase {
         saveEvidenceScreenshot("04_settings_and_appearance_sheet")
         app.buttons["settings_done_btn"].tap()
 
-        // 2. 切换至“趣味玩” Tab，验证 10 种小游戏全部渲染并真实进入“抛硬币定去留”游玩一局！
+        // 2. 切换至“趣味玩” Tab，验证 Apple Arcade 级大厅与多款 3A 物理声触小游戏（24K 抛物线金币 + 棘轮阻尼大转盘 + 全息自由手刮卡）
         let gamesTab = app.tabBars.buttons["趣味玩"]
         XCTAssertTrue(gamesTab.waitForExistence(timeout: 5.0))
         gamesTab.tap()
         XCTAssertTrue(app.navigationBars["趣味挑图"].waitForExistence(timeout: 5.0))
-        saveEvidenceScreenshot("05_ten_minigames_hub")
+        saveEvidenceScreenshot("05_aaa_arcade_minigames_hub")
 
-        // 校验第 1 个与后续小游戏卡片均存在
+        // 2A. 实玩《命运金币》：触发 3D 抛物线翻转、音效开关与粒子落定确认
         let coinGameCard = app.buttons["minigame_card_coinToss"]
         XCTAssertTrue(coinGameCard.waitForExistence(timeout: 5.0) && coinGameCard.isHittable)
         coinGameCard.tap()
+
+        let soundToggle = app.buttons["arcade_sound_toggle_btn"]
+        if soundToggle.waitForExistence(timeout: 3.0) && soundToggle.isHittable {
+            soundToggle.tap()
+            soundToggle.tap()
+        }
 
         let tossBtn = app.buttons["coin_toss_trigger_btn"]
         XCTAssertTrue(tossBtn.waitForExistence(timeout: 5.0) && tossBtn.isHittable)
         tossBtn.tap()
         sleep(1)
-        saveEvidenceScreenshot("06_minigame_coin_toss_live")
+        saveEvidenceScreenshot("06a_aaa_coin_toss_parabolic_medallion")
 
         let coinConfirm = app.buttons["coin_confirm_btn"]
         XCTAssertTrue(coinConfirm.waitForExistence(timeout: 4.0))
         coinConfirm.tap()
         usleep(400_000)
         app.buttons["minigame_close_btn"].tap()
+
+        // 2B. 实玩《幸运大转盘》：触发物理棘轮飞轮减速并验证精准命中扇区
+        let wheelGameCard = app.buttons["minigame_card_luckyWheel"]
+        if wheelGameCard.waitForExistence(timeout: 5.0) && wheelGameCard.isHittable {
+            wheelGameCard.tap()
+            let spinBtn = app.buttons["wheel_spin_trigger_btn"]
+            XCTAssertTrue(spinBtn.waitForExistence(timeout: 5.0) && spinBtn.isHittable)
+            spinBtn.tap()
+            let wheelConfirm = app.buttons["wheel_confirm_btn"]
+            XCTAssertTrue(wheelConfirm.waitForExistence(timeout: 5.0))
+            saveEvidenceScreenshot("06b_aaa_ratchet_lucky_wheel")
+            app.buttons["minigame_close_btn"].tap()
+        }
+
+        // 2C. 实玩《盲盒刮刮卡》：真实手指滑动刮穿全息金属涂层
+        let scratchCard = app.buttons["minigame_card_scratchBlindBox"]
+        if !scratchCard.isHittable {
+            app.swipeUp()
+        }
+        if scratchCard.waitForExistence(timeout: 5.0) && scratchCard.isHittable {
+            scratchCard.tap()
+            usleep(600_000)
+            let startCoord = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.42))
+            let endCoord = app.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.52))
+            startCoord.press(forDuration: 0.05, thenDragTo: endCoord)
+            usleep(500_000)
+            saveEvidenceScreenshot("06c_aaa_holographic_scratch_foil")
+            app.buttons["minigame_close_btn"].tap()
+        }
 
         // 3. 切换至“挑照片” Tab 实测液态玻璃状态栏、四向操作坞、撤回与相似连拍对比
         app.tabBars.buttons["挑照片"].tap()

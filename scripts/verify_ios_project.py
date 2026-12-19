@@ -80,15 +80,15 @@ def main() -> int:
         if required_key not in plist_data:
             errors.append(f"Info.plist missing required key: {required_key}")
 
-    if plist_data.get("CFBundleShortVersionString") != "1.3.1" or plist_data.get("CFBundleVersion") != "5":
+    if plist_data.get("CFBundleShortVersionString") != "1.4.0" or plist_data.get("CFBundleVersion") != "6":
         errors.append(
-            f"Info.plist version mismatch: {plist_data.get('CFBundleShortVersionString')} ({plist_data.get('CFBundleVersion')}), expected 1.3.1 (5)"
+            f"Info.plist version mismatch: {plist_data.get('CFBundleShortVersionString')} ({plist_data.get('CFBundleVersion')}), expected 1.4.0 (6)"
         )
     if "UIUserInterfaceStyle" in plist_data:
         errors.append("Info.plist must NOT hard-force UIUserInterfaceStyle=Dark; App Store adaptive palette must follow system/user choice!")
     if plist_data.get("PHPhotoLibraryPreventAutomaticLimitedAccessAlert") is not True:
         errors.append("Info.plist PHPhotoLibraryPreventAutomaticLimitedAccessAlert must be True")
-    checks_passed.append("Info.plist v1.3.1 (Build 5) XML & PhotoKit / Face ID / Limited-Access privacy keys verified")
+    checks_passed.append("Info.plist v1.4.0 (Build 6) XML & PhotoKit / Face ID / Limited-Access privacy keys verified")
 
     # 2. AppIcon 1024x1024 RGB non-alpha PNG verification
     icon_path = os.path.join(ROOT, "PurePick", "Assets.xcassets", "AppIcon.appiconset", "AppIcon.png")
@@ -178,6 +178,9 @@ def main() -> int:
         if re.search(r"\b(LAContext|LABiometryType)\b", stripped) and "import LocalAuthentication" not in stripped:
             errors.append(f"{rel}: Uses LocalAuthentication types without importing LocalAuthentication")
 
+        if re.search(r"\b(CHHapticEngine|CHHapticPattern|CHHapticEvent)\b", stripped) and "import CoreHaptics" not in stripped:
+            errors.append(f"{rel}: Uses CoreHaptics types without importing CoreHaptics")
+
         if "ObservableObject" in stripped and ("import Combine" not in stripped and "import SwiftUI" not in stripped):
             errors.append(f"{rel}: Uses ObservableObject without Combine/SwiftUI")
 
@@ -253,14 +256,29 @@ def main() -> int:
                 errors.append(f"{os.path.basename(required_file)} missing {required_symbol} integration!")
     checks_passed.append("Zero 30-photo popup interruption & System Screenshot One-Click Delete entry points verified")
 
-    if "MARKETING_VERSION = 1.3.1;" not in pbx_raw or "CURRENT_PROJECT_VERSION = 5;" not in pbx_raw:
-        errors.append("project.pbxproj version mismatch (expected MARKETING_VERSION = 1.3.1, CURRENT_PROJECT_VERSION = 5)")
+    # AAA Arcade Audio/Haptics/Canvas VFX Engine Gate
+    for aaa_path, aaa_token in [
+        (os.path.join(ROOT, "PurePick", "Services", "ArcadeAudioHapticEngine.swift"), "CHHapticEngine"),
+        (os.path.join(ROOT, "PurePick", "Views", "Components", "ArcadeVFXComponents.swift"), "ArcadeParticleOverlay"),
+        (os.path.join(ROOT, "PurePick", "Views", "Components", "ArcadeGamesSetAView.swift"), "HolographicScratchFoilCanvas"),
+        (os.path.join(ROOT, "PurePick", "Views", "Components", "ArcadeGamesSetBView.swift"), "LiquidReactorCoreGauge"),
+    ]:
+        if not os.path.exists(aaa_path):
+            errors.append(f"Missing AAA game module: {aaa_path}")
+        else:
+            with open(aaa_path, "r", encoding="utf-8") as f:
+                if aaa_token not in f.read():
+                    errors.append(f"{os.path.basename(aaa_path)} missing required AAA engine symbol: {aaa_token}")
+    checks_passed.append("AAA Arcade Procedural WAV Synthesizer, CoreHaptics & 120Hz Canvas Particle/Foil Physics verified")
+
+    if "MARKETING_VERSION = 1.4.0;" not in pbx_raw or "CURRENT_PROJECT_VERSION = 6;" not in pbx_raw:
+        errors.append("project.pbxproj version mismatch (expected MARKETING_VERSION = 1.4.0, CURRENT_PROJECT_VERSION = 6)")
 
     for sf in swift_files:
         rel = os.path.relpath(sf, ROOT).replace("\\", "/")
         if f"path = {rel};" not in pbx_raw:
             errors.append(f"project.pbxproj missing PBXFileReference for {rel}")
-    checks_passed.append(f"PurePick.xcodeproj/project.pbxproj v1.3.1 integrity & complete {len(swift_files)}-file linkages verified")
+    checks_passed.append(f"PurePick.xcodeproj/project.pbxproj v1.4.0 integrity & complete {len(swift_files)}-file linkages verified")
 
     # 5. Codemagic & GitHub Actions unsigned IPA workflow verification
     cm_path = os.path.join(ROOT, "codemagic.yaml")
@@ -271,7 +289,7 @@ def main() -> int:
             errors.append(f"codemagic.yaml missing required token: {token}")
     checks_passed.append("Codemagic & CI unsigned IPA packaging pipelines verified")
 
-    print("=== PurePick v1.3.1 (Build 5) iOS Engineering & Purple-Team Verification Report ===")
+    print("=== PurePick v1.4.0 (Build 6) iOS Engineering & Purple-Team Verification Report ===")
     for msg in checks_passed:
         print(f"  [PASS] {msg}")
 

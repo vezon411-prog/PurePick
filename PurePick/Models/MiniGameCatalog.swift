@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 10 种帮助决定照片去留的趣味互动小游戏（所有淘汰操作均仅进入“待删清单”，100% 由用户掌控最终决定权）
+/// 10 款 3A 质感互动照片决策游戏目录（淘汰操作均安全进入“待删清单”，零自动盲删）
 enum MiniGameKind: String, CaseIterable, Identifiable, Sendable {
     case coinToss
     case luckyWheel
@@ -37,31 +37,31 @@ enum MiniGameKind: String, CaseIterable, Identifiable, Sendable {
 
     var subtitle: String {
         switch self {
-        case .coinToss: return "硬币抛起那一刻，你心里其实已经有答案了"
-        case .luckyWheel: return "转动转盘听天意，不满意随时可以反悔改主意"
-        case .threeSecGut: return "倒计时 3 秒不许纠结，超时自动放进待定"
-        case .tournament8: return "8 张照片两两对决晋级，选出最喜欢的冠军"
-        case .scratchBlindBox: return "手指涂抹刮开一角，看你能不能认出当时回忆"
-        case .islandSuitcase: return "6 张里只能打包带走 3 张，治好什么都舍不得"
-        case .bubblePop: return "像捏泡泡纸一样点破不要的照片，剩下的全留"
-        case .flashMemory: return "照片只亮 1 秒就模糊，转头就忘说明可以删啦"
-        case .tugOfWar: return "左右连点展开拔河较量，看哪边更能说服你"
-        case .spaceTarget50MB: return "优先挑大文件，像闯关一样凑满 50MB 空间"
+        case .coinToss: return "24K 浮雕金币抛物线升空，落下瞬间照见真实心意"
+        case .luckyWheel: return "精密棘轮物理阻尼转盘，拨片咔哒撞针听天意"
+        case .threeSecGut: return "霓虹激光环绕倒计时，连击爆发测试第一直觉"
+        case .tournament8: return "八强晋级树巅峰对决，加冕全场最佳冠军照片"
+        case .scratchBlindBox: return "指尖自由刮开全息金属涂层，银屑飞溅唤醒回忆"
+        case .islandSuitcase: return "拉丝铝旅行箱仅 3 个拍立得卡槽，治好选择困难"
+        case .bubblePop: return "虹彩光学悬浮肥皂泡，一戳水花飞溅超爽解压"
+        case .flashMemory: return "徕卡取景器双幕帘机械快门，闪光 1 秒测记忆深度"
+        case .tugOfWar: return "双极等离子能量绳实时回弹对抗，蓄力冲线裁决"
+        case .spaceTarget50MB: return "液态聚变能量舱动态吸收大文件，满载触发礼花"
         }
     }
 
     var tagText: String {
         switch self {
-        case .coinToss: return "治纠结"
-        case .luckyWheel: return "轻松玩"
-        case .threeSecGut: return "练直觉"
-        case .tournament8: return "二选一"
-        case .scratchBlindBox: return "测回忆"
-        case .islandSuitcase: return "断舍离"
-        case .bubblePop: return "超解压"
-        case .flashMemory: return "测印象"
-        case .tugOfWar: return "拼手速"
-        case .spaceTarget50MB: return "清空间"
+        case .coinToss: return "拟真物理"
+        case .luckyWheel: return "棘轮阻尼"
+        case .threeSecGut: return "极限连击"
+        case .tournament8: return "巅峰晋级"
+        case .scratchBlindBox: return "自由手刮"
+        case .islandSuitcase: return "高定铝箱"
+        case .bubblePop: return "虹彩流体"
+        case .flashMemory: return "机械快门"
+        case .tugOfWar: return "张力对抗"
+        case .spaceTarget50MB: return "聚变瘦身"
         }
     }
 
@@ -69,29 +69,52 @@ enum MiniGameKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .coinToss: return "centsign.circle.fill"
         case .luckyWheel: return "dial.medium.fill"
-        case .threeSecGut: return "timer"
+        case .threeSecGut: return "bolt.badge.clock.fill"
         case .tournament8: return "trophy.fill"
-        case .scratchBlindBox: return "hand.draw.fill"
+        case .scratchBlindBox: return "wand.and.stars"
         case .islandSuitcase: return "suitcase.rolling.fill"
         case .bubblePop: return "bubbles.and.sparkles.fill"
-        case .flashMemory: return "bolt.eye.fill"
-        case .tugOfWar: return "arrow.left.and.right.circle.fill"
-        case .spaceTarget50MB: return "gauge.with.dots.needle.67percent"
+        case .flashMemory: return "camera.aperture"
+        case .tugOfWar: return "bolt.horizontal.circle.fill"
+        case .spaceTarget50MB: return "flame.circle.fill"
         }
     }
 
     var tintColor: Color {
         switch self {
-        case .coinToss: return Color(uiColor: .systemOrange)
-        case .luckyWheel: return Color(uiColor: .systemPink)
-        case .threeSecGut: return Color(uiColor: .systemRed)
-        case .tournament8: return Color(uiColor: .systemBlue)
-        case .scratchBlindBox: return Color(uiColor: .systemPurple)
-        case .islandSuitcase: return Color(uiColor: .systemTeal)
-        case .bubblePop: return Color(uiColor: .systemCyan)
-        case .flashMemory: return Color(uiColor: .systemIndigo)
-        case .tugOfWar: return Color(uiColor: .systemGreen)
-        case .spaceTarget50MB: return Color(uiColor: .systemMint)
+        case .coinToss: return Color(red: 0.96, green: 0.66, blue: 0.12)
+        case .luckyWheel: return Color(red: 0.95, green: 0.26, blue: 0.52)
+        case .threeSecGut: return Color(red: 0.98, green: 0.28, blue: 0.24)
+        case .tournament8: return Color(red: 0.14, green: 0.52, blue: 0.98)
+        case .scratchBlindBox: return Color(red: 0.58, green: 0.32, blue: 0.96)
+        case .islandSuitcase: return Color(red: 0.10, green: 0.68, blue: 0.72)
+        case .bubblePop: return Color(red: 0.12, green: 0.72, blue: 0.96)
+        case .flashMemory: return Color(red: 0.36, green: 0.40, blue: 0.95)
+        case .tugOfWar: return Color(red: 0.16, green: 0.76, blue: 0.46)
+        case .spaceTarget50MB: return Color(red: 0.06, green: 0.78, blue: 0.66)
         }
+    }
+
+    var secondaryTintColor: Color {
+        switch self {
+        case .coinToss: return Color(red: 0.82, green: 0.42, blue: 0.04)
+        case .luckyWheel: return Color(red: 0.58, green: 0.20, blue: 0.92)
+        case .threeSecGut: return Color(red: 1.00, green: 0.58, blue: 0.10)
+        case .tournament8: return Color(red: 0.38, green: 0.24, blue: 0.92)
+        case .scratchBlindBox: return Color(red: 0.90, green: 0.30, blue: 0.72)
+        case .islandSuitcase: return Color(red: 0.12, green: 0.44, blue: 0.86)
+        case .bubblePop: return Color(red: 0.56, green: 0.36, blue: 0.98)
+        case .flashMemory: return Color(red: 0.12, green: 0.64, blue: 0.94)
+        case .tugOfWar: return Color(red: 0.96, green: 0.32, blue: 0.26)
+        case .spaceTarget50MB: return Color(red: 0.10, green: 0.52, blue: 0.98)
+        }
+    }
+
+    var heroGradient: LinearGradient {
+        LinearGradient(
+            colors: [tintColor, secondaryTintColor],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 }

@@ -14,6 +14,7 @@
 		32CA6F130C5ACA5963A741CF /* DecisionLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FD6B5CC249842C0ADD18EC /* DecisionLedger.swift */; };
 		8D188194E7E6F2FED2814228 /* FilterLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25BB4AE78460569F2778CD3F /* FilterLens.swift */; };
 		D23FBD658040D1DD7BA3D204 /* MiniGameCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0F34377CC37DD5EDF36E094 /* MiniGameCatalog.swift */; };
+		4F7BD7592FB357161615FA0C /* ArcadeAudioHapticEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 600EA5600FDB90CDD5DDCC3B /* ArcadeAudioHapticEngine.swift */; };
 		4C16CC62161990565D03F046 /* AssetXRayAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 923381C56A459D8D972DE6FA /* AssetXRayAnalyzer.swift */; };
 		31128B40860126190EDC924F /* DecisionLedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B3429EA4E511B7EAFA34C1 /* DecisionLedgerStore.swift */; };
 		F0FEE11A1C77E55E354B3A8E /* DevicePermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D18E97ABBB95A22FBB66280 /* DevicePermissionManager.swift */; };
@@ -22,6 +23,9 @@
 		57A0AF7A249F4C16EE969FC5 /* ArenaDuelViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30245AE1AB6487738D1AE4C /* ArenaDuelViewModel.swift */; };
 		26B81731760965F97A91D6BE /* DeckSessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51BAF30DABB5B243508D1771 /* DeckSessionViewModel.swift */; };
 		9957413B00F812D2266F3FE2 /* ArenaDuelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37F2E962A71753830B81C508 /* ArenaDuelView.swift */; };
+		B1C99E12B01C19388E9D2A58 /* ArcadeGamesSetAView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFEF2D3490374075183C5DF /* ArcadeGamesSetAView.swift */; };
+		9F64E08DB25569C2F29BA12E /* ArcadeGamesSetBView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9CF9A5225B840C69618E6FE /* ArcadeGamesSetBView.swift */; };
+		F572AC31684877EB9AA4E195 /* ArcadeVFXComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74C20FBBF6470D7D76F262AD /* ArcadeVFXComponents.swift */; };
 		61F3B080A1BB0659E17B3C70 /* LiveAndVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237BC294AEBFC237FBC6F2E4 /* LiveAndVideoView.swift */; };
 		33A0ED1B9A704E16612982C1 /* MiniGamePlayStageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94812BBD3D44355E27600EE /* MiniGamePlayStageView.swift */; };
 		2BD49E75450DE417CB4C33AB /* ScreenshotQuickCleanCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC4CA3001FDF1897E820BCA /* ScreenshotQuickCleanCard.swift */; };
@@ -47,6 +51,7 @@
 		F4FD6B5CC249842C0ADD18EC /* DecisionLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DecisionLedger.swift; path = PurePick/Models/DecisionLedger.swift; sourceTree = "<group>"; };
 		25BB4AE78460569F2778CD3F /* FilterLens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FilterLens.swift; path = PurePick/Models/FilterLens.swift; sourceTree = "<group>"; };
 		D0F34377CC37DD5EDF36E094 /* MiniGameCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MiniGameCatalog.swift; path = PurePick/Models/MiniGameCatalog.swift; sourceTree = "<group>"; };
+		600EA5600FDB90CDD5DDCC3B /* ArcadeAudioHapticEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArcadeAudioHapticEngine.swift; path = PurePick/Services/ArcadeAudioHapticEngine.swift; sourceTree = "<group>"; };
 		923381C56A459D8D972DE6FA /* AssetXRayAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AssetXRayAnalyzer.swift; path = PurePick/Services/AssetXRayAnalyzer.swift; sourceTree = "<group>"; };
 		F0B3429EA4E511B7EAFA34C1 /* DecisionLedgerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DecisionLedgerStore.swift; path = PurePick/Services/DecisionLedgerStore.swift; sourceTree = "<group>"; };
 		5D18E97ABBB95A22FBB66280 /* DevicePermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DevicePermissionManager.swift; path = PurePick/Services/DevicePermissionManager.swift; sourceTree = "<group>"; };
@@ -55,6 +60,9 @@
 		A30245AE1AB6487738D1AE4C /* ArenaDuelViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArenaDuelViewModel.swift; path = PurePick/ViewModels/ArenaDuelViewModel.swift; sourceTree = "<group>"; };
 		51BAF30DABB5B243508D1771 /* DeckSessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeckSessionViewModel.swift; path = PurePick/ViewModels/DeckSessionViewModel.swift; sourceTree = "<group>"; };
 		37F2E962A71753830B81C508 /* ArenaDuelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArenaDuelView.swift; path = PurePick/Views/ArenaDuelView.swift; sourceTree = "<group>"; };
+		CFFEF2D3490374075183C5DF /* ArcadeGamesSetAView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArcadeGamesSetAView.swift; path = PurePick/Views/Components/ArcadeGamesSetAView.swift; sourceTree = "<group>"; };
+		E9CF9A5225B840C69618E6FE /* ArcadeGamesSetBView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArcadeGamesSetBView.swift; path = PurePick/Views/Components/ArcadeGamesSetBView.swift; sourceTree = "<group>"; };
+		74C20FBBF6470D7D76F262AD /* ArcadeVFXComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArcadeVFXComponents.swift; path = PurePick/Views/Components/ArcadeVFXComponents.swift; sourceTree = "<group>"; };
 		237BC294AEBFC237FBC6F2E4 /* LiveAndVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveAndVideoView.swift; path = PurePick/Views/Components/LiveAndVideoView.swift; sourceTree = "<group>"; };
 		F94812BBD3D44355E27600EE /* MiniGamePlayStageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MiniGamePlayStageView.swift; path = PurePick/Views/Components/MiniGamePlayStageView.swift; sourceTree = "<group>"; };
 		AAC4CA3001FDF1897E820BCA /* ScreenshotQuickCleanCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScreenshotQuickCleanCard.swift; path = PurePick/Views/Components/ScreenshotQuickCleanCard.swift; sourceTree = "<group>"; };
@@ -91,6 +99,7 @@
 				F4FD6B5CC249842C0ADD18EC /* DecisionLedger.swift */,
 				25BB4AE78460569F2778CD3F /* FilterLens.swift */,
 				D0F34377CC37DD5EDF36E094 /* MiniGameCatalog.swift */,
+				600EA5600FDB90CDD5DDCC3B /* ArcadeAudioHapticEngine.swift */,
 				923381C56A459D8D972DE6FA /* AssetXRayAnalyzer.swift */,
 				F0B3429EA4E511B7EAFA34C1 /* DecisionLedgerStore.swift */,
 				5D18E97ABBB95A22FBB66280 /* DevicePermissionManager.swift */,
@@ -99,6 +108,9 @@
 				A30245AE1AB6487738D1AE4C /* ArenaDuelViewModel.swift */,
 				51BAF30DABB5B243508D1771 /* DeckSessionViewModel.swift */,
 				37F2E962A71753830B81C508 /* ArenaDuelView.swift */,
+				CFFEF2D3490374075183C5DF /* ArcadeGamesSetAView.swift */,
+				E9CF9A5225B840C69618E6FE /* ArcadeGamesSetBView.swift */,
+				74C20FBBF6470D7D76F262AD /* ArcadeVFXComponents.swift */,
 				237BC294AEBFC237FBC6F2E4 /* LiveAndVideoView.swift */,
 				F94812BBD3D44355E27600EE /* MiniGamePlayStageView.swift */,
 				AAC4CA3001FDF1897E820BCA /* ScreenshotQuickCleanCard.swift */,
@@ -194,6 +206,7 @@
 				32CA6F130C5ACA5963A741CF /* DecisionLedger.swift in Sources */,
 				8D188194E7E6F2FED2814228 /* FilterLens.swift in Sources */,
 				D23FBD658040D1DD7BA3D204 /* MiniGameCatalog.swift in Sources */,
+				4F7BD7592FB357161615FA0C /* ArcadeAudioHapticEngine.swift in Sources */,
 				4C16CC62161990565D03F046 /* AssetXRayAnalyzer.swift in Sources */,
 				31128B40860126190EDC924F /* DecisionLedgerStore.swift in Sources */,
 				F0FEE11A1C77E55E354B3A8E /* DevicePermissionManager.swift in Sources */,
@@ -202,6 +215,9 @@
 				57A0AF7A249F4C16EE969FC5 /* ArenaDuelViewModel.swift in Sources */,
 				26B81731760965F97A91D6BE /* DeckSessionViewModel.swift in Sources */,
 				9957413B00F812D2266F3FE2 /* ArenaDuelView.swift in Sources */,
+				B1C99E12B01C19388E9D2A58 /* ArcadeGamesSetAView.swift in Sources */,
+				9F64E08DB25569C2F29BA12E /* ArcadeGamesSetBView.swift in Sources */,
+				F572AC31684877EB9AA4E195 /* ArcadeVFXComponents.swift in Sources */,
 				61F3B080A1BB0659E17B3C70 /* LiveAndVideoView.swift in Sources */,
 				33A0ED1B9A704E16612982C1 /* MiniGamePlayStageView.swift in Sources */,
 				2BD49E75450DE417CB4C33AB /* ScreenshotQuickCleanCard.swift in Sources */,
@@ -252,7 +268,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PurePick/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -260,7 +276,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.1;
+				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.purepick.photojudge;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -274,7 +290,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PurePick/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -282,7 +298,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.1;
+				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.purepick.photojudge;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
