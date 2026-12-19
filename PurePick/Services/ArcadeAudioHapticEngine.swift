@@ -22,6 +22,57 @@ enum ArcadeSFX: String, CaseIterable, Sendable {
     case dropThud
 }
 
+/// 独立后台高优先级音频混音器：将 AVAudioSession 与 AVAudioPlayer 100% 隔离在后台专用队列，绝不阻塞 120Hz UI 主线程
+private final class BackgroundArcadeAudioMixer: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.purepick.arcade.audiomixer", qos: .userInteractive)
+    private var wavBank: [ArcadeSFX: Data] = [:]
+    private var activePlayers: [AVAudioPlayer] = []
+    private var isSessionReady: Bool = false
+
+    func install(bank: [ArcadeSFX: Data]) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.wavBank = bank
+            #if !targetEnvironment(simulator)
+            self.configureSessionIfNeeded()
+            #endif
+        }
+    }
+
+    func play(_ sfx: ArcadeSFX, volume: Float, rate: Float) {
+        #if targetEnvironment(simulator)
+        // 无头云端 iOS 模拟器无物理声卡 HAL，跳过 CoreAudio 守护进程阻塞，真机 100% 启用独立高优先级混音队列
+        _ = (sfx, volume, rate)
+        #else
+        queue.async { [weak self] in
+            guard let self, let data = self.wavBank[sfx] else { return }
+            self.configureSessionIfNeeded()
+            self.activePlayers.removeAll { !$0.isPlaying }
+            if self.activePlayers.count > 8 {
+                self.activePlayers.removeFirst()
+            }
+            guard let player = try? AVAudioPlayer(data: data) else { return }
+            player.volume = max(0.05, min(1.0, volume))
+            if abs(rate - 1.0) > 0.02 {
+                player.enableRate = true
+                player.rate = max(0.6, min(1.8, rate))
+            }
+            player.prepareToPlay()
+            player.play()
+            self.activePlayers.append(player)
+        }
+        #endif
+    }
+
+    private func configureSessionIfNeeded() {
+        guard !isSessionReady else { return }
+        isSessionReady = true
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        try? session.setActive(true, options: [])
+    }
+}
+
 /// 3A 级声学与 CoreHaptics 多瞬态触觉反馈引擎（自动混音不打断音乐，遵循静音键与页内音效开关）
 @MainActor
 final class ArcadeAudioHapticEngine: ObservableObject {
@@ -33,8 +84,7 @@ final class ArcadeAudioHapticEngine: ObservableObject {
         }
     }
 
-    private var wavBank: [ArcadeSFX: Data] = [:]
-    private var activePlayers: [AVAudioPlayer] = []
+    private let mixer = BackgroundArcadeAudioMixer()
     private var hapticEngine: CHHapticEngine?
     private var supportsCoreHaptics: Bool = false
     private var lastScratchTimestamp: TimeInterval = 0
@@ -46,27 +96,18 @@ final class ArcadeAudioHapticEngine: ObservableObject {
         } else {
             self.isSoundEnabled = UserDefaults.standard.bool(forKey: "pp_arcade_sound_enabled")
         }
-        configureAudioSession()
         prepareCoreHaptics()
-        Task.detached(priority: .userInitiated) { [weak self] in
+        let targetMixer = self.mixer
+        Task.detached(priority: .userInitiated) {
             let generated = Self.synthesizeAllWaveforms()
-            await MainActor.run { [weak self] in
-                self?.installWaveforms(generated)
-            }
+            targetMixer.install(bank: generated)
         }
     }
 
-    private func installWaveforms(_ bank: [ArcadeSFX: Data]) {
-        self.wavBank = bank
-    }
-
-    private func configureAudioSession() {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-        try? session.setActive(true, options: [])
-    }
-
     private func prepareCoreHaptics() {
+        #if targetEnvironment(simulator)
+        supportsCoreHaptics = false
+        #else
         let caps = CHHapticEngine.capabilitiesForHardware()
         supportsCoreHaptics = caps.supportsHaptics
         guard supportsCoreHaptics else { return }
@@ -83,25 +124,14 @@ final class ArcadeAudioHapticEngine: ObservableObject {
         } catch {
             supportsCoreHaptics = false
         }
+        #endif
     }
 
-    // MARK: - 音效播放（多声道池化防截断）
+    // MARK: - 音效播放（全异步后台队列派发，主线程零耗时）
 
     func play(_ sfx: ArcadeSFX, volume: Float = 0.75, rate: Float = 1.0) {
-        guard isSoundEnabled, let data = wavBank[sfx] else { return }
-        activePlayers.removeAll { !$0.isPlaying }
-        if activePlayers.count > 8 {
-            activePlayers.removeFirst()
-        }
-        guard let player = try? AVAudioPlayer(data: data) else { return }
-        player.volume = max(0.05, min(1.0, volume))
-        if abs(rate - 1.0) > 0.02 {
-            player.enableRate = true
-            player.rate = max(0.6, min(1.8, rate))
-        }
-        player.prepareToPlay()
-        player.play()
-        activePlayers.append(player)
+        guard isSoundEnabled else { return }
+        mixer.play(sfx, volume: volume, rate: rate)
     }
 
     // MARK: - 10 款游戏专属声触一体交互事件
